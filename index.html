@@ -1,0 +1,3312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>U.S. Military Reserve Retirement Calculator (2026 Pay Tables)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <!-- D3.js for Cumulative Payout Visualization -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navy: {
+              950: '#070F1C',
+              900: '#0B172A',
+              800: '#132440',
+              700: '#1E365C',
+              600: '#2A4B7C',
+            },
+            brass: {
+              50: '#FDF9EE',
+              100: '#F9F0D3',
+              400: '#E2B44B',
+              500: '#C9972C',
+              600: '#A6781C',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom subtle range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #CBD5E1;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #132440;
+      border: 3px solid #C9972C;
+      cursor: pointer;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #132440;
+      border: 3px solid #C9972C;
+      cursor: pointer;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast / Status Notification Banner (Replaces alert()) -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+    <div class="bg-navy-900 text-white border-l-4 border-brass-400 px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-sm font-medium max-w-sm">
+      <svg class="w-5 h-5 text-brass-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+      </svg>
+      <span id="toastMessage">Notification</span>
+    </div>
+  </div>
+
+  <!-- Top Authoritative Header -->
+  <header class="bg-gradient-to-r from-navy-950 via-navy-900 to-navy-800 text-white border-b-4 border-brass-500 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5">
+          <!-- Military Shield / Star Emblem -->
+          <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-navy-800 border border-brass-400/50 flex items-center justify-center shrink-0 shadow-inner">
+            <svg class="w-7 h-7 text-brass-400" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V13H5V6.3l7-3.11v9.8z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-widest text-brass-400 bg-brass-400/10 border border-brass-400/30 px-2.5 py-0.5 rounded-full">
+                10 U.S.C. Chapter 1223
+              </span>
+              <span class="text-[11px] font-medium uppercase tracking-wider text-slate-300 bg-white/10 px-2.5 py-0.5 rounded-full">
+                2026 DFAS Pay Scale (+3.8%)
+              </span>
+            </div>
+            <h1 class="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white mt-1">
+              U.S. Military Reserve Retirement Calculator
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
+              Non-Regular Retired Pay Estimator for National Guard &amp; Reserve Component Members
+            </p>
+          </div>
+        </div>
+
+        <!-- Quick Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2 self-start md:self-center">
+          <button id="openSaveModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold border border-emerald-400/30 shadow transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path>
+            </svg>
+            Save Inputs
+          </button>
+          <button id="openLoadModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold border border-white/20 transition cursor-pointer">
+            <svg class="w-4 h-4 text-brass-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+            </svg>
+            Reload Inputs
+          </button>
+          <button id="copySummaryBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-medium border border-white/15 transition cursor-pointer">
+            <svg class="w-4 h-4 text-brass-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+            </svg>
+            Copy Summary
+          </button>
+          <button id="resetAllBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brass-500 hover:bg-brass-600 text-navy-950 text-xs sm:text-sm font-bold shadow transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+            </svg>
+            Reset Defaults
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Password-Protected Save / Reload Inputs Modal -->
+  <div id="profileStorageModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-navy-950/70 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+      <!-- Modal Header -->
+      <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between border-b-2 border-brass-500">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-5 h-5 text-brass-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+          </svg>
+          <h3 id="profileModalTitle" class="text-base font-bold">Password-Protected Input Storage</h3>
+        </div>
+        <button id="closeProfileModalBtn" type="button" class="text-slate-300 hover:text-white p-1 rounded-lg transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="grid grid-cols-2 bg-slate-100 p-1.5 border-b border-slate-200 text-xs font-bold">
+        <button id="tabSaveModeBtn" type="button" class="py-2 rounded-lg bg-white text-navy-900 shadow-xs transition cursor-pointer">
+          Save Current Inputs
+        </button>
+        <button id="tabLoadModeBtn" type="button" class="py-2 rounded-lg text-slate-600 hover:text-navy-900 transition cursor-pointer">
+          Reload Saved Inputs
+        </button>
+      </div>
+
+      <!-- Inline Feedback Alert inside Modal -->
+      <div id="modalFeedbackBox" class="hidden mx-5 mt-4 px-3.5 py-2.5 rounded-xl text-xs font-medium border"></div>
+
+      <!-- SAVE PANEL -->
+      <form id="saveProfileForm" class="p-5 space-y-4">
+        <div>
+          <label for="saveProfileNameInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+            Profile Name / Identifier
+          </label>
+          <input
+            id="saveProfileNameInput"
+            type="text"
+            required
+            maxlength="60"
+            placeholder="e.g., SFC Smith 2026 Plan"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-navy-900 focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="savePasswordInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+            Create Access Password
+          </label>
+          <input
+            id="savePasswordInput"
+            type="password"
+            required
+            minlength="4"
+            placeholder="Minimum 4 characters"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-navy-900 focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none"
+          />
+        </div>
+
+        <div>
+          <label for="savePasswordConfirmInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+            Confirm Password
+          </label>
+          <input
+            id="savePasswordConfirmInput"
+            type="password"
+            required
+            minlength="4"
+            placeholder="Re-enter password"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-navy-900 focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none"
+          />
+        </div>
+
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          Your password is cryptographically hashed (SHA-256) prior to saving. You must enter this exact password to unlock and reload these inputs later.
+        </p>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancelSaveModalBtn" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" id="submitSaveProfileBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow cursor-pointer">
+            Save Protected Inputs
+          </button>
+        </div>
+      </form>
+
+      <!-- LOAD / RELOAD PANEL -->
+      <form id="loadProfileForm" class="hidden p-5 space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="loadProfileSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+              Select Saved Profile
+            </label>
+            <span id="savedCountBadge" class="text-[10px] font-mono font-bold text-navy-800 bg-slate-100 px-2 py-0.5 rounded">
+              0 saved
+            </span>
+          </div>
+          <select
+            id="loadProfileSelect"
+            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-navy-900 focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none"
+          >
+            <option value="">-- Loading saved profiles --</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="loadPasswordInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+            Enter Profile Password
+          </label>
+          <input
+            id="loadPasswordInput"
+            type="password"
+            required
+            placeholder="Password required to reload inputs"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-navy-900 focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none"
+          />
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button type="button" id="deleteSavedProfileBtn" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer">
+            Delete Profile
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" id="cancelLoadModalBtn" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" id="submitLoadProfileBtn" class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-bold shadow cursor-pointer">
+              Unlock &amp; Reload
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Content Grid -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+      <!-- LEFT COLUMN: INPUTS PANEL (5 cols on lg) -->
+      <section class="lg:col-span-5 space-y-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-brass-500"></span>
+              <h2 class="text-base font-bold text-navy-900">Service &amp; Career Parameters</h2>
+            </div>
+            <span class="text-xs font-medium text-slate-500">Step-by-Step Inputs</span>
+          </div>
+
+          <div class="p-5 space-y-5">
+
+            <!-- 1. Branch Display Filter -->
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                1. Branch Rank Label Filter
+              </label>
+              <div id="branchFilterGroup" class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+                <button type="button" data-branch="ALL" class="branch-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition text-center bg-navy-900 text-white shadow-sm cursor-pointer">
+                  All Branches
+                </button>
+                <button type="button" data-branch="AAF" class="branch-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition text-center text-slate-600 hover:text-navy-900 cursor-pointer">
+                  Army / USAF / USSF
+                </button>
+                <button type="button" data-branch="NCG" class="branch-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition text-center text-slate-600 hover:text-navy-900 cursor-pointer">
+                  Navy / Coast Guard
+                </button>
+                <button type="button" data-branch="USMC" class="branch-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition text-center text-slate-600 hover:text-navy-900 cursor-pointer">
+                  Marine Corps
+                </button>
+              </div>
+            </div>
+
+            <!-- 2. Retired Pay Grade & Longevity Years -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+              <div class="sm:col-span-7">
+                <label for="payGradeSelect" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  2. Retired Pay Grade
+                </label>
+                <select id="payGradeSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-navy-900 shadow-xs focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
+                  <!-- Populated dynamically via JS -->
+                </select>
+              </div>
+
+              <div class="sm:col-span-5">
+                <label for="longevitySelect" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  3. Longevity Years
+                </label>
+                <select id="longevitySelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-navy-900 shadow-xs focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition">
+                  <!-- Populated dynamically via JS -->
+                </select>
+              </div>
+            </div>
+
+            <!-- Longevity Minimum Step Notice (Hidden unless triggered) -->
+            <div id="longevityNotice" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900 flex items-start gap-2">
+              <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+              </svg>
+              <span id="longevityNoticeText"></span>
+            </div>
+
+            <!-- 4. High-3 Retired Pay Base ($/month) -->
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label for="payBaseInput" class="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  4. High-3 Retired Pay Base ($/mo)
+                </label>
+                <button id="resetPayBaseBtn" type="button" class="text-[11px] font-semibold text-navy-700 hover:text-navy-950 underline decoration-brass-500 underline-offset-2 cursor-pointer">
+                  Use 2026 Pay Table Rate
+                </button>
+              </div>
+
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-mono font-bold text-sm">$</span>
+                <input
+                  id="payBaseInput"
+                  type="number"
+                  step="0.01"
+                  min="500"
+                  max="35000"
+                  class="w-full rounded-xl border border-slate-300 bg-white pl-8 pr-24 py-2.5 font-mono text-base font-bold text-navy-900 focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none transition tabular-nums"
+                />
+                <span id="payTableBadge" class="absolute inset-y-0 right-2 my-auto h-6 px-2 rounded-lg text-[10px] font-bold uppercase tracking-wide flex items-center bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  2026 Table
+                </span>
+              </div>
+
+              <div class="flex items-center justify-between text-[11px] text-slate-500 mt-1.5">
+                <span>2026 DFAS Rate: <strong id="dfasLookupDisplay" class="font-mono text-slate-700">$0.00</strong></span>
+                <span id="execCapNote" class="text-amber-700 font-medium hidden">Exec. Cap Applied</span>
+              </div>
+            </div>
+
+            <!-- 5. Total Retirement Points + Points Estimator -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label for="pointsInput" class="text-xs font-bold uppercase tracking-wider text-slate-600">
+                  5. Total Retirement Points
+                </label>
+                <span class="text-xs font-mono font-semibold text-navy-700 bg-navy-900/5 px-2.5 py-0.5 rounded-full">
+                  = <span id="equivYearsBadge">8.89</span> Equiv. Years
+                </span>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <input
+                  id="pointsInput"
+                  type="number"
+                  min="0"
+                  max="15000"
+                  step="1"
+                  value="3200"
+                  class="w-32 rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-base font-bold text-navy-900 focus:border-navy-700 focus:ring-2 focus:ring-navy-700/20 outline-none tabular-nums"
+                />
+                <input
+                  id="pointsSlider"
+                  type="range"
+                  min="500"
+                  max="10000"
+                  step="10"
+                  value="3200"
+                  class="flex-1"
+                />
+              </div>
+
+              <!-- Expandable Points Estimator Helper -->
+              <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/70">
+                <button id="toggleEstimatorBtn" type="button" class="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-xs font-semibold text-navy-800 hover:bg-slate-100 transition cursor-pointer">
+                  <span class="flex items-center gap-1.5">
+                    <svg class="w-4 h-4 text-brass-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                    </svg>
+                    Need help? Open Reserve Points Estimator
+                  </span>
+                  <svg id="estimatorChevron" class="w-4 h-4 text-slate-500 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                  </svg>
+                </button>
+
+                <div id="pointsEstimatorPanel" class="hidden border-t border-slate-200 p-3.5 bg-white space-y-3">
+                  <p class="text-[11px] text-slate-500 leading-relaxed">
+                    Estimate career points using typical Reserve/Guard participation plus active duty mobilizations or prior active service.
+                  </p>
+                  <div class="grid grid-cols-2 gap-2.5 text-xs">
+                    <div>
+                      <label class="block font-semibold text-slate-700 mb-1">Qualifying Reserve Yrs</label>
+                      <input id="estResYears" type="number" min="0" max="40" value="20" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-semibold text-navy-900" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-slate-700 mb-1">Active Duty / Mobilization Days</label>
+                      <input id="estActiveDays" type="number" min="0" max="10000" value="1460" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-semibold text-navy-900" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-slate-700 mb-1">Avg Drills (UTAs) / Yr</label>
+                      <input id="estDrillPts" type="number" min="0" max="96" value="48" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-semibold text-navy-900" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-slate-700 mb-1">Annual Training (AT) Days / Yr</label>
+                      <input id="estAtDays" type="number" min="0" max="60" value="14" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-semibold text-navy-900" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-slate-700 mb-1">Funeral Honors Duty Pts (Total)</label>
+                      <input id="estFuneralPts" type="number" min="0" max="1000" value="0" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-semibold text-navy-900" />
+                    </div>
+                    <div>
+                      <label class="block font-semibold text-slate-700 mb-1">Correspondence / ECI Pts (Total)</label>
+                      <input id="estCorrPts" type="number" min="0" max="1500" value="0" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono font-semibold text-navy-900" />
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <div class="text-xs">
+                      <span class="text-slate-500">Estimated Total:</span>
+                      <strong id="estTotalDisplay" class="font-mono text-sm text-navy-900 ml-1">3,000 pts</strong>
+                      <span class="block text-[10px] text-slate-400">(Includes 15 membership pts/yr)</span>
+                    </div>
+                    <button id="applyEstimatedPointsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-900 text-white text-xs font-semibold shadow-xs transition cursor-pointer">
+                      Apply to Calculator
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. Retirement System Toggle -->
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                6. Retirement System
+              </label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="sysHigh3Btn" class="sys-btn p-3 rounded-xl border-2 border-navy-900 bg-navy-900/5 text-left transition cursor-pointer">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-navy-900">Legacy High-3</span>
+                    <span class="text-xs font-mono font-bold text-brass-600">2.5% / yr</span>
+                  </div>
+                  <p class="text-[11px] text-slate-600 mt-1">Entered service before Jan 1, 2018 (and did not opt into BRS).</p>
+                </button>
+
+                <button type="button" id="sysBrsBtn" class="sys-btn p-3 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 text-left transition cursor-pointer">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-slate-700">Blended (BRS)</span>
+                    <span class="text-xs font-mono font-bold text-slate-500">2.0% / yr</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-1">Entered on/after Jan 1, 2018 or opted in (+ TSP matching).</p>
+                </button>
+              </div>
+            </div>
+
+            <!-- 7. Reduced Retirement Age Eligibility (10 U.S.C. § 12731(f)) -->
+            <div class="bg-navy-900/[0.03] rounded-xl p-3.5 border border-slate-200">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label for="qualifyingPeriodsInput" class="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  7. Reduced Age Qualifying Periods
+                </label>
+                <span class="text-[11px] font-mono font-bold text-navy-800 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                  Pay Age: <span id="inlineStartAge">60.0 yrs</span>
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-500 mb-2.5 leading-snug">
+                Number of qualifying <strong>90-day active duty aggregates</strong> within a fiscal year (post-Jan 28, 2008) under <strong>10 U.S.C. § 12731(f)</strong>. Each period reduces start age below 60 by 3 months (floor: age 50).
+              </p>
+              <div class="flex items-center gap-3">
+                <input
+                  id="qualifyingPeriodsInput"
+                  type="number"
+                  min="0"
+                  max="40"
+                  step="1"
+                  value="0"
+                  class="w-24 rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm font-bold text-navy-900 focus:border-navy-700 outline-none tabular-nums"
+                />
+                <input
+                  id="qualifyingPeriodsSlider"
+                  type="range"
+                  min="0"
+                  max="40"
+                  step="1"
+                  value="0"
+                  class="flex-1"
+                />
+              </div>
+              <div class="flex justify-between text-[10px] font-medium text-slate-400 mt-1">
+                <span>0 periods (Age 60)</span>
+                <span>20 periods (Age 55)</span>
+                <span>40 periods (Age 50 max)</span>
+              </div>
+            </div>
+
+            <!-- 8. VA Disability & Dual-Compensation Inputs -->
+            <div class="bg-emerald-950/[0.03] rounded-xl p-4 border border-emerald-200/80 space-y-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-navy-900">
+                    8. VA Disability Compensation (2026 Rates)
+                  </h3>
+                </div>
+                <span id="vaStatusPill" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
+                  No VA Rating
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <!-- VA Rating Percentage -->
+                <div class="sm:col-span-6">
+                  <label for="vaRatingSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Combined VA Rating
+                  </label>
+                  <select id="vaRatingSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-navy-900 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 outline-none transition">
+                    <option value="0" selected>0% (None)</option>
+                    <option value="10">10% Disability</option>
+                    <option value="20">20% Disability</option>
+                    <option value="30">30% Disability</option>
+                    <option value="40">40% Disability</option>
+                    <option value="50">50% Disability (CRDP Eligible)</option>
+                    <option value="60">60% Disability (CRDP Eligible)</option>
+                    <option value="70">70% Disability (CRDP Eligible)</option>
+                    <option value="80">80% Disability (CRDP Eligible)</option>
+                    <option value="90">90% Disability (CRDP Eligible)</option>
+                    <option value="100">100% Disability (CRDP Eligible)</option>
+                  </select>
+                </div>
+
+                <!-- Retiree Date of Birth (Projection & Eligibility Start) -->
+                <div class="sm:col-span-6">
+                  <div class="flex items-center justify-between gap-1 mb-1">
+                    <label for="retireeDobInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      Retiree Date of Birth
+                    </label>
+                    <span id="retireeCurAgeBadge" class="text-[10px] font-mono font-bold text-navy-800 bg-white border border-slate-200 px-1.5 py-0.5 rounded">
+                      Age 42.5
+                    </span>
+                  </div>
+                  <input
+                    id="retireeDobInput"
+                    type="date"
+                    value="1984-06-15"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs sm:text-sm font-bold text-navy-900 focus:border-emerald-700 outline-none tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <!-- Dependent Status & Additional Children (Applies 30%-100%) -->
+              <div id="vaDependentsBlock" class="hidden space-y-3 pt-1 border-t border-emerald-200/70">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div class="sm:col-span-8">
+                    <label for="vaDependentSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Dependent Status (30%–100%)
+                    </label>
+                    <select id="vaDependentSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-navy-900 focus:border-emerald-700 outline-none transition">
+                      <option value="ALONE" selected>Veteran Alone (No Dependents)</option>
+                      <option value="SPOUSE">Veteran + Spouse</option>
+                      <option value="SPOUSE_CHILD">Veteran + Spouse + 1 Child</option>
+                      <option value="CHILD_ONLY">Veteran + 1 Child (No Spouse)</option>
+                    </select>
+                  </div>
+
+                  <div class="sm:col-span-4">
+                    <label for="vaAddChildrenInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Add'l Children &lt;18
+                    </label>
+                    <input
+                      id="vaAddChildrenInput"
+                      type="number"
+                      min="0"
+                      max="15"
+                      step="1"
+                      value="0"
+                      class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-sm font-bold text-navy-900 focus:border-emerald-700 outline-none tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                <!-- Dependent Children Birthdays & Age 18 / 23 Removal -->
+                <div id="vaChildrenDatesContainer" class="hidden rounded-xl bg-white border border-emerald-200/90 p-3 space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-1">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+                      Dependent Children Birthdays
+                    </span>
+                    <span class="text-[10px] text-slate-500">
+                      Removes at 18th birthday (or 23rd if in school)
+                    </span>
+                  </div>
+                  <div id="vaChildrenDatesList" class="space-y-2">
+                    <!-- Populated dynamically via JS -->
+                  </div>
+                </div>
+              </div>
+
+              <!-- CRSC Eligibility Toggle (Relevant for 10% - 40%) -->
+              <div id="crscBlock" class="hidden rounded-xl bg-white border border-amber-200 p-3">
+                <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input id="crscCheckbox" type="checkbox" class="mt-0.5 w-4 h-4 accent-navy-900 rounded cursor-pointer" />
+                  <div class="text-xs leading-snug">
+                    <span class="font-bold text-navy-900">Combat-Related Special Compensation (CRSC) Eligible</span>
+                    <span class="block text-[11px] text-slate-500 mt-0.5">
+                      For 10%–40% ratings caused by armed conflict, hazardous duty, or instrumentalities of war (10 U.S.C. § 1413a), CRSC restores waived retired pay tax-free.
+                    </span>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- 9. Survivor Benefit Plan (RCSBP / SBP - 10 U.S.C. Chapter 73) -->
+            <div class="bg-indigo-950/[0.03] rounded-xl p-4 border border-indigo-200/80 space-y-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-navy-900">
+                    9. Survivor Benefit Plan (RCSBP / SBP)
+                  </h3>
+                </div>
+                <span id="sbpStatusPill" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
+                  Declined ($0/mo)
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <!-- SBP Beneficiary Coverage -->
+                <div class="sm:col-span-6">
+                  <label for="sbpCoverageSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Beneficiary Coverage
+                  </label>
+                  <select id="sbpCoverageSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-navy-900 focus:border-indigo-700 focus:ring-2 focus:ring-indigo-700/20 outline-none transition">
+                    <option value="NONE" selected>No SBP Coverage (Declined)</option>
+                    <option value="SPOUSE">Spouse Only (6.5% Base)</option>
+                    <option value="SPOUSE_CHILD">Spouse &amp; Children (~6.7% Base)</option>
+                    <option value="CHILD_ONLY">Children Only (~0.75% Base)</option>
+                  </select>
+                </div>
+
+                <!-- RCSBP Reserve Option (Gray Area Coverage) -->
+                <div class="sm:col-span-6">
+                  <label for="rcsdpOptionSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    RCSBP Gray-Area Option
+                  </label>
+                  <select id="rcsdpOptionSelect" disabled class="w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-500 focus:border-indigo-700 outline-none transition disabled:cursor-not-allowed">
+                    <option value="OPTION_A" selected>Option A: Defer to Pay Age (+0%)</option>
+                    <option value="OPTION_B">Option B: Deferred Annuity (+1.2%)</option>
+                    <option value="OPTION_C">Option C: Immediate Annuity (+1.8%)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- SBP Base Amount Election (Hidden when NONE) -->
+              <div id="sbpBaseBlock" class="hidden pt-2 border-t border-indigo-200/70 space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div class="sm:col-span-7">
+                    <label for="sbpBaseTypeSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Covered SBP Base Amount
+                    </label>
+                    <select id="sbpBaseTypeSelect" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-navy-900 focus:border-indigo-700 outline-none transition">
+                      <option value="FULL" selected>Full Gross Retired Pay (100%)</option>
+                      <option value="CUSTOM">Reduced Custom Base ($300 min)</option>
+                    </select>
+                  </div>
+
+                  <div id="sbpCustomBaseWrap" class="hidden sm:col-span-5">
+                    <label for="sbpCustomBaseInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Custom Base ($/mo)
+                    </label>
+                    <div class="relative">
+                      <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-500 font-mono font-bold text-xs">$</span>
+                      <input
+                        id="sbpCustomBaseInput"
+                        type="number"
+                        min="300"
+                        step="10"
+                        value="1000"
+                        class="w-full rounded-xl border border-slate-300 bg-white pl-6 pr-2.5 py-2 font-mono text-sm font-bold text-navy-900 focus:border-indigo-700 outline-none tabular-nums"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <p class="text-[11px] text-slate-500 leading-snug">
+                  SBP premiums are deducted <strong>pre-tax</strong> from retired pay and provide a <strong>55% survivor annuity</strong>. Under 10 U.S.C. § 1452(j), SBP becomes <strong>Paid-Up</strong> ($0 premium) at age 70 after 360 months of payments.
+                </p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: RESULTS, FORMULA BREAKDOWN, COMPARISON & CHART (7 cols on lg) -->
+      <section class="lg:col-span-7 space-y-6">
+
+        <!-- KPI CARDS GRID -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Primary Hero KPI: Total Combined Monthly Income at Retirement Age -->
+          <div class="sm:col-span-2 bg-gradient-to-br from-navy-900 via-navy-800 to-navy-900 text-white rounded-2xl p-5 sm:p-6 shadow-md border border-navy-700 relative overflow-hidden">
+            <div class="absolute right-0 top-0 w-44 h-44 bg-brass-400/10 rounded-full -mr-16 -mt-16 pointer-events-none"></div>
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 relative z-10">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-bold uppercase tracking-widest text-brass-400">
+                    Total Combined Monthly Pay (At Retirement Age)
+                  </span>
+                  <span id="heroDualPayBadge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-slate-200">
+                    Retired Pay Only
+                  </span>
+                </div>
+                <div id="kpiCombinedMonthly" class="text-4xl sm:text-5xl font-extrabold font-mono tracking-tight text-white mt-2 tabular-nums">
+                  $1,387
+                </div>
+                <p id="kpiCombinedSplitSub" class="text-xs text-slate-300 mt-2">
+                  Net Taxable Retired Pay: <strong class="font-mono text-white">$1,387</strong> &bull; Tax-Free VA Pay: <strong class="font-mono text-emerald-300">$0.00</strong>
+                </p>
+              </div>
+
+              <div class="bg-white/10 backdrop-blur-xs border border-white/15 rounded-xl px-4 py-3 text-left sm:text-right shrink-0">
+                <span class="block text-[11px] uppercase tracking-wider text-slate-300 font-semibold">Retired Grade &amp; Longevity</span>
+                <span id="kpiGradeSummary" class="block text-sm font-bold text-white mt-0.5">E-7 &bull; Over 20 Years</span>
+                <span id="kpiSystemSummary" class="block text-xs text-brass-400 font-medium mt-0.5">Legacy High-3 (2.5%)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 2: Annual Combined Payout -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Annual Combined Pay (At Start)</span>
+              <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+              </span>
+            </div>
+            <div class="mt-3">
+              <div id="kpiAnnualPay" class="text-2xl sm:text-3xl font-extrabold font-mono text-navy-900 tabular-nums">$16,644</div>
+              <p id="kpiAnnualSub" class="text-xs text-slate-500 mt-1">Gross Reserve Retired: $16,644/yr</p>
+            </div>
+          </div>
+
+          <!-- KPI 3 & 4 Split Card: Multiplier & Pay Eligibility Age -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex flex-col justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pay Multiplier</span>
+              <div class="mt-2">
+                <div id="kpiMultiplier" class="text-2xl font-extrabold font-mono text-navy-900 tabular-nums">22.22%</div>
+                <p id="kpiEquivYearsSub" class="text-[11px] text-slate-500 mt-1">8.89 yrs &times; 2.5%</p>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex flex-col justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Pay Start Age</span>
+              <div class="mt-2">
+                <div id="kpiStartAge" class="text-2xl font-extrabold font-mono text-navy-900 tabular-nums">60 yrs</div>
+                <p id="kpiAgeReductionSub" class="text-[11px] text-slate-500 mt-1">Standard (0 mos early)</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DUAL-COMPENSATION & VA OFFSET / CRDP BREAKDOWN CARD -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-navy-900 flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+              </svg>
+              VA Disability &amp; Dual-Compensation Breakdown
+            </h3>
+            <span id="vaRuleBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
+              No VA Offset Active
+            </span>
+          </div>
+
+          <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Left Box: Gray Area / Pre-Retirement Age -->
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Phase 1: Pre-Retirement Pay Age</span>
+                  <span id="phase1AgeTag" class="text-[11px] font-mono font-semibold text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded">Ages 42–59</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                  VA Disability Compensation begins immediately upon award—even while serving in the Reserve or awaiting retired pay in the "Gray Area."
+                </p>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-emerald-200/80 space-y-1.5 tabular-nums">
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-600">Monthly VA Disability (Tax-Free):</span>
+                  <span id="phase1VaMonthly" class="font-mono font-bold text-emerald-800">$0.00</span>
+                </div>
+                <div class="flex justify-between text-xs">
+                  <span class="text-slate-600">Annual VA Disability (Tax-Free):</span>
+                  <span id="phase1VaAnnual" class="font-mono font-bold text-emerald-800">$0.00</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Box: At Retirement Pay Eligibility Age -->
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-navy-900">Phase 2: At Retirement Pay Age</span>
+                  <span id="phase2AgeTag" class="text-[11px] font-mono font-semibold text-navy-800 bg-white border border-slate-200 px-2 py-0.5 rounded">Age 60+</span>
+                </div>
+
+                <div class="mt-3 space-y-1.5 text-xs tabular-nums">
+                  <div class="flex justify-between">
+                    <span class="text-slate-600">Gross Reserve Retired Pay:</span>
+                    <span id="p2GrossRet" class="font-mono font-semibold text-navy-900">$1,387.00</span>
+                  </div>
+                  <div id="p2SbpRow" class="hidden flex justify-between">
+                    <span id="p2SbpLabel" class="text-slate-600">SBP / RCSBP Premium (Pre-Tax):</span>
+                    <span id="p2SbpAmt" class="font-mono font-semibold text-indigo-700">-$0.00</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span id="p2WaiverLabel" class="text-slate-600">VA Waiver / Offset (38 U.S.C. § 5304):</span>
+                    <span id="p2WaiverAmt" class="font-mono font-semibold text-rose-600">-$0.00</span>
+                  </div>
+                  <div class="flex justify-between pt-1 border-t border-slate-200/80">
+                    <span class="font-medium text-slate-700">Net Taxable Retired Pay:</span>
+                    <span id="p2NetTaxable" class="font-mono font-bold text-navy-900">$1,387.00</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="font-medium text-emerald-800">Tax-Free VA Disability (+CRSC if any):</span>
+                    <span id="p2TaxFreeVa" class="font-mono font-bold text-emerald-700">+$0.00</span>
+                  </div>
+                  <div id="p2DepAgeOutNote" class="hidden text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1.5 mt-1">
+                    <!-- Populated when children age out before/after retirement pay start -->
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-3 pt-2.5 border-t-2 border-navy-900/15 flex items-center justify-between tabular-nums">
+                <span class="text-xs font-extrabold text-navy-900">Combined Monthly Total:</span>
+                <div class="text-right">
+                  <span id="p2CombinedMonthly" class="font-mono text-base font-extrabold text-navy-950">$1,387.00</span>
+                  <span id="p2CombinedAnnual" class="block font-mono text-[11px] text-slate-500">$16,644.00 / yr</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Statutory Rule Explanation Banner -->
+          <div id="vaStatutoryBanner" class="px-5 py-3 bg-navy-900/[0.03] border-t border-slate-200 text-xs text-slate-600 leading-relaxed">
+            Select a VA combined disability rating (10%–100%) on the left to compute tax-free VA compensation, automatic CRDP restoration (50%+), or VA waiver offset (10%–40%).
+          </div>
+        </div>
+
+        <!-- SURVIVOR BENEFIT PLAN (RCSBP / SBP) SUMMARY CARD -->
+        <div id="sbpSummaryCard" class="hidden bg-white rounded-2xl border border-indigo-200 shadow-xs overflow-hidden">
+          <div class="bg-indigo-50/70 border-b border-indigo-200/80 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-navy-900 flex items-center gap-2">
+              <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
+              </svg>
+              Survivor Benefit Plan (RCSBP / SBP) Protection Summary
+            </h3>
+            <span id="sbpCardBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-300">
+              55% Survivor Annuity
+            </span>
+          </div>
+
+          <div class="p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Monthly SBP Cost (Pre-Tax)</span>
+              <span id="sbpCardMonthlyCost" class="block font-mono text-xl font-extrabold text-indigo-900 mt-1">$0.00</span>
+              <span id="sbpCardCostSub" class="block text-[11px] text-slate-500 mt-1">6.5% of $1,387.00 base</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-200/80">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-indigo-900">Survivor Monthly Annuity</span>
+              <span id="sbpCardAnnuityMonthly" class="block font-mono text-xl font-extrabold text-indigo-950 mt-1">$0.00</span>
+              <span id="sbpCardAnnuityAnnual" class="block text-[11px] text-indigo-700 font-medium mt-1">$0.00 / yr (55% of base)</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Gray-Area &amp; Paid-Up Status</span>
+              <span id="sbpCardPaidUpAge" class="block font-mono text-sm font-extrabold text-navy-900 mt-1.5">Paid-Up at Age 90</span>
+              <span id="sbpCardGrayAreaText" class="block text-[11px] text-slate-500 mt-1">Option A: Starts at pay age</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP-BY-STEP FORMULA BREAKDOWN -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-navy-900 flex items-center gap-2">
+              <svg class="w-4 h-4 text-brass-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+              </svg>
+              Statutory Formula Breakdown (10 U.S.C. § 12739)
+            </h3>
+            <span class="text-[11px] font-mono text-slate-500">DFAS Audit Trail</span>
+          </div>
+
+          <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <!-- Step 1 -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-center justify-between text-xs font-bold text-slate-500">
+                <span>STEP 1: EQUIVALENT SERVICE YEARS</span>
+                <span class="text-navy-700 font-mono">Pts &divide; 360</span>
+              </div>
+              <div id="step1Calc" class="font-mono text-sm font-bold text-navy-900 mt-1.5 tabular-nums">
+                3,200 &divide; 360 = 8.89 years
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1">Total points divided by 360 (rounded to 2 decimal places per DoD FMR Vol. 7B).</p>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-center justify-between text-xs font-bold text-slate-500">
+                <span>STEP 2: RETIRED PAY MULTIPLIER</span>
+                <span id="step2RateTag" class="text-navy-700 font-mono">Yrs &times; 2.5%</span>
+              </div>
+              <div id="step2Calc" class="font-mono text-sm font-bold text-navy-900 mt-1.5 tabular-nums">
+                8.89 &times; 2.5% = 22.22%
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1">2.5% per equivalent year under High-3; 2.0% under Blended Retirement System.</p>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="flex items-center justify-between text-xs font-bold text-slate-500">
+                <span>STEP 3: RETIRED PAY BASE</span>
+                <span class="text-navy-700 font-mono">High-36 Avg</span>
+              </div>
+              <div id="step3Calc" class="font-mono text-sm font-bold text-navy-900 mt-1.5 tabular-nums">
+                $6,245.70 / month
+              </div>
+              <p class="text-[11px] text-slate-500 mt-1">Average of highest 36 months of basic pay (or 2026 active duty scale at retirement).</p>
+            </div>
+
+            <!-- Step 4 -->
+            <div class="p-3.5 rounded-xl bg-brass-50 border border-brass-400/40">
+              <div class="flex items-center justify-between text-xs font-bold text-brass-600">
+                <span>STEP 4: MONTHLY GROSS PENSION</span>
+                <span class="font-mono">Base &times; Mult</span>
+              </div>
+              <div id="step4Calc" class="font-mono text-sm font-bold text-navy-950 mt-1.5 tabular-nums">
+                $6,245.70 &times; 22.22% = $1,387.79 &rarr; $1,387
+              </div>
+              <p class="text-[11px] text-slate-600 mt-1">Exact product truncated (floored) to the next lower whole dollar.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- SIDE-BY-SIDE PLAN COMPARISON (LEGACY HIGH-3 vs BRS) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-navy-900">Side-by-Side System Comparison</h3>
+            <span class="text-xs text-slate-500">Same Grade, Points &amp; Start Age</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50/50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-4">Metric</th>
+                  <th class="py-3 px-4 text-navy-900">Legacy High-3 (2.5%)</th>
+                  <th class="py-3 px-4 text-slate-700">Blended / BRS (2.0%)</th>
+                  <th class="py-3 px-4 text-right">Difference</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 tabular-nums">
+                <tr>
+                  <td class="py-3 px-4 font-medium text-slate-600">Multiplier %</td>
+                  <td id="cmpHigh3Mult" class="py-3 px-4 font-mono font-bold text-navy-900">22.22%</td>
+                  <td id="cmpBrsMult" class="py-3 px-4 font-mono font-semibold text-slate-700">17.78%</td>
+                  <td id="cmpDiffMult" class="py-3 px-4 font-mono text-xs text-right text-slate-500">+4.44%</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4 font-medium text-slate-600">Monthly Gross Pension</td>
+                  <td id="cmpHigh3Monthly" class="py-3 px-4 font-mono font-bold text-navy-900">$1,387</td>
+                  <td id="cmpBrsMonthly" class="py-3 px-4 font-mono font-semibold text-slate-700">$1,110</td>
+                  <td id="cmpDiffMonthly" class="py-3 px-4 font-mono text-xs font-semibold text-right text-emerald-700">+$277/mo</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4 font-medium text-slate-600">Annual Gross Pension</td>
+                  <td id="cmpHigh3Annual" class="py-3 px-4 font-mono font-bold text-navy-900">$16,644</td>
+                  <td id="cmpBrsAnnual" class="py-3 px-4 font-mono font-semibold text-slate-700">$13,320</td>
+                  <td id="cmpDiffAnnual" class="py-3 px-4 font-mono text-xs font-semibold text-right text-emerald-700">+$3,324/yr</td>
+                </tr>
+                <tr>
+                  <td class="py-3 px-4 font-medium text-slate-600">Cumulative to Age 90 <span class="text-[10px] text-slate-400">(Pension Only)</span></td>
+                  <td id="cmpHigh3Life" class="py-3 px-4 font-mono font-bold text-navy-900">$499,320</td>
+                  <td id="cmpBrsLife" class="py-3 px-4 font-mono font-semibold text-slate-700">$399,600</td>
+                  <td id="cmpDiffLife" class="py-3 px-4 font-mono text-xs font-semibold text-right text-emerald-700">+$99,720</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-500">
+            *Note: BRS includes DoD automatic 1% and up to 4% matching TSP contributions during active/drilling service, which are separate from the defined-benefit pension shown above.
+          </div>
+        </div>
+
+        <!-- CUMULATIVE PAYOUT VISUALIZATION (D3 STACKED CHART THROUGH AGE 90) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="bg-slate-50 border-b border-slate-200 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-navy-900">Lifetime Cash-Flow Projection (Current Age to Age 90)</h3>
+              <p class="text-xs text-slate-500">
+                VA Disability starts at <span id="chartCurAgeLabel" class="font-semibold text-emerald-700">Age 42</span> &bull; Reserve Retired Pay starts at <span id="chartStartAgeLabel" class="font-semibold text-navy-800">Age 60</span>
+              </p>
+            </div>
+
+            <!-- COLA Toggle & View Mode -->
+            <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+              <div class="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-xs font-semibold">
+                <button type="button" id="chartModeCumBtn" class="px-2.5 py-1 rounded-lg bg-navy-900 text-white transition cursor-pointer">Cumulative</button>
+                <button type="button" id="chartModeAnnBtn" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-navy-900 transition cursor-pointer">Annual</button>
+              </div>
+              <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs">
+                <input id="colaToggle" type="checkbox" class="w-4 h-4 accent-navy-900 rounded cursor-pointer" />
+                <label for="colaToggle" class="text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                  +2.5% COLA
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-4 sm:p-5">
+            <!-- Chart Legend & Hover Readout -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs">
+              <div class="flex flex-wrap items-center gap-4">
+                <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                  <span class="w-3 h-3 rounded-xs bg-emerald-500/80 border border-emerald-700 inline-block"></span>
+                  Tax-Free VA Disability (+CRSC)
+                </span>
+                <span class="inline-flex items-center gap-1.5 font-semibold text-navy-900">
+                  <span class="w-3 h-3 rounded-xs bg-navy-800/85 border border-navy-950 inline-block"></span>
+                  Net Taxable Reserve Retired Pay
+                </span>
+              </div>
+              <div id="chartHoverInfo" class="font-mono text-xs text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
+                Hover or tap chart to inspect age milestones
+              </div>
+            </div>
+
+            <!-- Responsive D3 Container -->
+            <div id="payoutChartContainer" class="w-full h-64 sm:h-72 relative select-none"></div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- Regulatory & Calculation Disclaimer Footer -->
+    <footer class="mt-10 bg-white rounded-2xl border border-slate-200 p-5 text-xs text-slate-500 leading-relaxed space-y-2">
+      <div class="flex items-center gap-2 text-navy-900 font-bold text-sm">
+        <svg class="w-4 h-4 text-brass-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+        Important Statutory &amp; Financial Disclaimers
+      </div>
+      <p>
+        <strong>1. Pre-Tax &amp; Tax-Free Treatment:</strong> Reserve military retired pay is generally subject to federal income tax (and state tax depending on jurisdiction), whereas VA Disability Compensation (38 U.S.C. § 5301) and Combat-Related Special Compensation (CRSC, 10 U.S.C. § 1413a) are 100% exempt from federal and state income taxes. Estimates exclude Survivor Benefit Plan (SBP) premiums or court-ordered divisions.
+      </p>
+      <p>
+        <strong>2. 2026 DFAS &amp; VA Compensation Tables:</strong> Embedded rates reflect the January 1, 2026 DFAS Active Duty Basic Pay table (+3.8% adjustment) and the 2026 VA Disability Compensation schedule (+2.8% COLA effective Dec 1, 2025 / Jan 2026 payments).
+      </p>
+      <p>
+        <strong>3. CRDP &amp; VA Offset Rules (10 U.S.C. § 1414 &amp; 38 U.S.C. § 5304):</strong> Reserve/Guard retirees with 20+ qualifying years who have a 50% or higher VA rating automatically qualify for Concurrent Retirement and Disability Pay (CRDP) upon reaching their Reserve retired pay eligibility age, receiving both full retired pay and full VA compensation. Ratings of 10%–40% require a dollar-for-dollar VA waiver of retired pay unless approved for CRSC.
+      </p>
+      <p>
+        <strong>4. Survivor Benefit Plan (RCSBP / SBP — 10 U.S.C. Chapter 73):</strong> Standard spouse SBP costs 6.5% of the covered base amount (plus an actuarial reserve component add-on for Option B or Option C Gray-Area protection) and pays a 55% COLA-adjusted annuity to eligible survivors. Surviving spouses also retain full VA Dependency and Indemnity Compensation (DIC) without SBP offset following full repeal in 2023.
+      </p>
+    </footer>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 2026 VA DISABILITY COMPENSATION RATE TABLE (Effective Dec 1, 2025 / Paid 2026)
+     * Reflects the 2.8% 2026 COLA adjustment across 10%–100% and dependent tiers.
+     * ============================================================================
+     */
+    const VA_RATES_2026 = {
+      0:   { ALONE: 0.00,    SPOUSE: 0.00,    SPOUSE_CHILD: 0.00,    CHILD_ONLY: 0.00,    ADD_CHILD_U18: 0.00 },
+      10:  { ALONE: 180.42,  SPOUSE: 180.42,  SPOUSE_CHILD: 180.42,  CHILD_ONLY: 180.42,  ADD_CHILD_U18: 0.00 },
+      20:  { ALONE: 356.66,  SPOUSE: 356.66,  SPOUSE_CHILD: 356.66,  CHILD_ONLY: 356.66,  ADD_CHILD_U18: 0.00 },
+      30:  { ALONE: 552.47,  SPOUSE: 617.47,  SPOUSE_CHILD: 665.47,  CHILD_ONLY: 596.47,  ADD_CHILD_U18: 32.00 },
+      40:  { ALONE: 795.84,  SPOUSE: 882.84,  SPOUSE_CHILD: 946.84,  CHILD_ONLY: 853.84,  ADD_CHILD_U18: 43.00 },
+      50:  { ALONE: 1132.90, SPOUSE: 1241.90, SPOUSE_CHILD: 1322.90, CHILD_ONLY: 1205.90, ADD_CHILD_U18: 54.00 },
+      60:  { ALONE: 1435.02, SPOUSE: 1566.02, SPOUSE_CHILD: 1662.02, CHILD_ONLY: 1523.02, ADD_CHILD_U18: 65.00 },
+      70:  { ALONE: 1808.45, SPOUSE: 1961.45, SPOUSE_CHILD: 2074.45, CHILD_ONLY: 1910.45, ADD_CHILD_U18: 76.00 },
+      80:  { ALONE: 2102.15, SPOUSE: 2277.15, SPOUSE_CHILD: 2406.15, CHILD_ONLY: 2219.15, ADD_CHILD_U18: 87.00 },
+      90:  { ALONE: 2362.30, SPOUSE: 2559.30, SPOUSE_CHILD: 2704.30, CHILD_ONLY: 2493.30, ADD_CHILD_U18: 98.00 },
+      100: { ALONE: 3938.58, SPOUSE: 4158.17, SPOUSE_CHILD: 4318.99, CHILD_ONLY: 4085.43, ADD_CHILD_U18: 109.11 }
+    };
+
+    /**
+     * ============================================================================
+     * 2026 DFAS MONTHLY BASIC PAY DATA & RANK METADATA
+     * Reflects the 3.8% basic pay raise effective January 1, 2026,
+     * including Executive Schedule Level II ($18,999.90) & Level V ($15,408.30) caps.
+     * ============================================================================
+     */
+    const LONGEVITY_STEPS = [
+      { key: '0',  label: 'Under 2 yrs (<2)', shortLabel: '<2 yrs' },
+      { key: '2',  label: 'Over 2 yrs',       shortLabel: '2 yrs' },
+      { key: '3',  label: 'Over 3 yrs',       shortLabel: '3 yrs' },
+      { key: '4',  label: 'Over 4 yrs',       shortLabel: '4 yrs' },
+      { key: '6',  label: 'Over 6 yrs',       shortLabel: '6 yrs' },
+      { key: '8',  label: 'Over 8 yrs',       shortLabel: '8 yrs' },
+      { key: '10', label: 'Over 10 yrs',      shortLabel: '10 yrs' },
+      { key: '12', label: 'Over 12 yrs',      shortLabel: '12 yrs' },
+      { key: '14', label: 'Over 14 yrs',      shortLabel: '14 yrs' },
+      { key: '16', label: 'Over 16 yrs',      shortLabel: '16 yrs' },
+      { key: '18', label: 'Over 18 yrs',      shortLabel: '18 yrs' },
+      { key: '20', label: 'Over 20 yrs',      shortLabel: '20 yrs' },
+      { key: '22', label: 'Over 22 yrs',      shortLabel: '22 yrs' },
+      { key: '24', label: 'Over 24 yrs',      shortLabel: '24 yrs' },
+      { key: '26', label: 'Over 26 yrs',      shortLabel: '26 yrs' },
+      { key: '28', label: 'Over 28 yrs',      shortLabel: '28 yrs' },
+      { key: '30', label: 'Over 30 yrs',      shortLabel: '30 yrs' },
+      { key: '32', label: 'Over 32 yrs',      shortLabel: '32 yrs' },
+      { key: '34', label: 'Over 34 yrs',      shortLabel: '34 yrs' },
+      { key: '36', label: 'Over 36 yrs',      shortLabel: '36 yrs' },
+      { key: '38', label: 'Over 38 yrs',      shortLabel: '38 yrs' },
+      { key: '40', label: 'Over 40 yrs',      shortLabel: '40 yrs' }
+    ];
+
+    const EXEC_CAP_LEVEL_V  = 15408.30; // O-6 and below cap (2026)
+    const EXEC_CAP_LEVEL_II = 18999.90; // O-7 through O-10 cap (2026)
+
+    // Complete 2026 DFAS Basic Pay Table mapped across all 22 longevity keys
+    const PAY_TABLE_2026 = {
+      // ENLISTED
+      'E-1': {
+        minStep: '0',
+        rates: {
+          '0': 2407.20, '2': 2407.20, '3': 2407.20, '4': 2407.20, '6': 2407.20, '8': 2407.20,
+          '10': 2407.20, '12': 2407.20, '14': 2407.20, '16': 2407.20, '18': 2407.20, '20': 2407.20,
+          '22': 2407.20, '24': 2407.20, '26': 2407.20, '28': 2407.20, '30': 2407.20, '32': 2407.20,
+          '34': 2407.20, '36': 2407.20, '38': 2407.20, '40': 2407.20
+        }
+      },
+      'E-2': {
+        minStep: '0',
+        rates: {
+          '0': 2697.90, '2': 2697.90, '3': 2697.90, '4': 2697.90, '6': 2697.90, '8': 2697.90,
+          '10': 2697.90, '12': 2697.90, '14': 2697.90, '16': 2697.90, '18': 2697.90, '20': 2697.90,
+          '22': 2697.90, '24': 2697.90, '26': 2697.90, '28': 2697.90, '30': 2697.90, '32': 2697.90,
+          '34': 2697.90, '36': 2697.90, '38': 2697.90, '40': 2697.90
+        }
+      },
+      'E-3': {
+        minStep: '0',
+        rates: {
+          '0': 2836.80, '2': 3015.00, '3': 3198.00, '4': 3198.00, '6': 3198.00, '8': 3198.00,
+          '10': 3198.00, '12': 3198.00, '14': 3198.00, '16': 3198.00, '18': 3198.00, '20': 3198.00,
+          '22': 3198.00, '24': 3198.00, '26': 3198.00, '28': 3198.00, '30': 3198.00, '32': 3198.00,
+          '34': 3198.00, '36': 3198.00, '38': 3198.00, '40': 3198.00
+        }
+      },
+      'E-4': {
+        minStep: '0',
+        rates: {
+          '0': 3142.20, '2': 3303.00, '3': 3482.40, '4': 3658.50, '6': 3815.40, '8': 3815.40,
+          '10': 3815.40, '12': 3815.40, '14': 3815.40, '16': 3815.40, '18': 3815.40, '20': 3815.40,
+          '22': 3815.40, '24': 3815.40, '26': 3815.40, '28': 3815.40, '30': 3815.40, '32': 3815.40,
+          '34': 3815.40, '36': 3815.40, '38': 3815.40, '40': 3815.40
+        }
+      },
+      'E-5': {
+        minStep: '0',
+        rates: {
+          '0': 3342.90, '2': 3598.20, '3': 3775.80, '4': 3946.80, '6': 4110.00, '8': 4299.90,
+          '10': 4395.30, '12': 4421.70, '14': 4421.70, '16': 4421.70, '18': 4421.70, '20': 4421.70,
+          '22': 4421.70, '24': 4421.70, '26': 4421.70, '28': 4421.70, '30': 4421.70, '32': 4421.70,
+          '34': 4421.70, '36': 4421.70, '38': 4421.70, '40': 4421.70
+        }
+      },
+      'E-6': {
+        minStep: '0',
+        rates: {
+          '0': 3401.10, '2': 3743.10, '3': 3908.10, '4': 4068.90, '6': 4235.70, '8': 4612.80,
+          '10': 4759.50, '12': 5043.30, '14': 5130.30, '16': 5193.60, '18': 5267.70, '20': 5267.70,
+          '22': 5267.70, '24': 5267.70, '26': 5267.70, '28': 5267.70, '30': 5267.70, '32': 5267.70,
+          '34': 5267.70, '36': 5267.70, '38': 5267.70, '40': 5267.70
+        }
+      },
+      'E-7': {
+        minStep: '0',
+        rates: {
+          '0': 3932.10, '2': 4291.50, '3': 4456.20, '4': 4673.10, '6': 4843.80, '8': 5135.70,
+          '10': 5300.40, '12': 5591.70, '14': 5835.00, '16': 6000.90, '18': 6177.30, '20': 6245.70,
+          '22': 6475.20, '24': 6598.20, '26': 7067.40, '28': 7067.40, '30': 7067.40, '32': 7067.40,
+          '34': 7067.40, '36': 7067.40, '38': 7067.40, '40': 7067.40
+        }
+      },
+      'E-8': {
+        minStep: '8',
+        rates: {
+          '8': 5656.50, '10': 5907.00, '12': 6061.80, '14': 6247.20, '16': 6448.20, '18': 6811.20,
+          '20': 6995.40, '22': 7308.30, '24': 7481.70, '26': 7908.90, '28': 7908.90, '30': 8067.30,
+          '32': 8067.30, '34': 8067.30, '36': 8067.30, '38': 8067.30, '40': 8067.30
+        }
+      },
+      'E-9': {
+        minStep: '10',
+        rates: {
+          '10': 6910.20, '12': 7066.50, '14': 7263.60, '16': 7496.10, '18': 7730.70, '20': 8105.10,
+          '22': 8423.10, '24': 8756.70, '26': 9267.90, '28': 9267.90, '30': 9730.20, '32': 9730.20,
+          '34': 10217.40, '36': 10217.40, '38': 10729.20, '40': 10729.20
+        }
+      },
+
+      // WARRANT OFFICERS
+      'W-1': {
+        minStep: '0',
+        rates: {
+          '0': 4056.60, '2': 4493.70, '3': 4611.00, '4': 4859.10, '6': 5152.20, '8': 5584.20,
+          '10': 5786.10, '12': 6069.30, '14': 6346.50, '16': 6564.90, '18': 6766.20, '20': 7010.10,
+          '22': 7010.10, '24': 7010.10, '26': 7010.10, '28': 7010.10, '30': 7010.10, '32': 7010.10,
+          '34': 7010.10, '36': 7010.10, '38': 7010.10, '40': 7010.10
+        }
+      },
+      'W-2': {
+        minStep: '0',
+        rates: {
+          '0': 4621.80, '2': 5058.90, '3': 5193.30, '4': 5286.00, '6': 5585.40, '8': 6051.00,
+          '10': 6282.60, '12': 6509.40, '14': 6787.50, '16': 7005.00, '18': 7201.50, '20': 7437.00,
+          '22': 7591.50, '24': 7714.20, '26': 7714.20, '28': 7714.20, '30': 7714.20, '32': 7714.20,
+          '34': 7714.20, '36': 7714.20, '38': 7714.20, '40': 7714.20
+        }
+      },
+      'W-3': {
+        minStep: '0',
+        rates: {
+          '0': 5223.30, '2': 5440.50, '3': 5664.30, '4': 5736.90, '6': 5970.90, '8': 6431.10,
+          '10': 6910.50, '12': 7136.40, '14': 7397.70, '16': 7665.90, '18': 8150.40, '20': 8476.50,
+          '22': 8671.80, '24': 8879.70, '26': 9162.60, '28': 9162.60, '30': 9162.60, '32': 9162.60,
+          '34': 9162.60, '36': 9162.60, '38': 9162.60, '40': 9162.60
+        }
+      },
+      'W-4': {
+        minStep: '0',
+        rates: {
+          '0': 5719.80, '2': 6152.10, '3': 6328.50, '4': 6502.20, '6': 6801.90, '8': 7098.00,
+          '10': 7398.00, '12': 7848.30, '14': 8243.70, '16': 8619.90, '18': 8928.60, '20': 9228.90,
+          '22': 9669.60, '24': 10032.00, '26': 10445.40, '28': 10445.40, '30': 10653.60, '32': 10653.60,
+          '34': 10653.60, '36': 10653.60, '38': 10653.60, '40': 10653.60
+        }
+      },
+      'W-5': {
+        minStep: '20',
+        rates: {
+          '20': 10169.70, '22': 10685.70, '24': 11070.30, '26': 11495.10, '28': 11495.10,
+          '30': 12070.80, '32': 12070.80, '34': 12673.50, '36': 12673.50, '38': 13308.30, '40': 13308.30
+        }
+      },
+
+      // COMMISSIONED OFFICERS (PRIOR ENLISTED: O-1E to O-3E)
+      'O-1E': {
+        minStep: '4',
+        rates: {
+          '4': 5240.10, '6': 5595.60, '8': 5802.30, '10': 6014.40, '12': 6222.30, '14': 6509.40,
+          '16': 6509.40, '18': 6509.40, '20': 6509.40, '22': 6509.40, '24': 6509.40, '26': 6509.40,
+          '28': 6509.40, '30': 6509.40, '32': 6509.40, '34': 6509.40, '36': 6509.40, '38': 6509.40, '40': 6509.40
+        }
+      },
+      'O-2E': {
+        minStep: '4',
+        rates: {
+          '4': 5933.70, '6': 6055.80, '8': 6248.70, '10': 6574.50, '12': 6825.90, '14': 7013.40,
+          '16': 7013.40, '18': 7013.40, '20': 7013.40, '22': 7013.40, '24': 7013.40, '26': 7013.40,
+          '28': 7013.40, '30': 7013.40, '32': 7013.40, '34': 7013.40, '36': 7013.40, '38': 7013.40, '40': 7013.40
+        }
+      },
+      'O-3E': {
+        minStep: '4',
+        rates: {
+          '4': 6670.50, '6': 6990.30, '8': 7341.00, '10': 7568.40, '12': 7941.30, '14': 8255.40,
+          '16': 8436.30, '18': 8682.30, '20': 8682.30, '22': 8682.30, '24': 8682.30, '26': 8682.30,
+          '28': 8682.30, '30': 8682.30, '32': 8682.30, '34': 8682.30, '36': 8682.30, '38': 8682.30, '40': 8682.30
+        }
+      },
+
+      // COMMISSIONED OFFICERS (O-1 to O-10)
+      'O-1': {
+        minStep: '0',
+        rates: {
+          '0': 4150.20, '2': 4319.40, '3': 5240.10, '4': 5240.10, '6': 5240.10, '8': 5240.10,
+          '10': 5240.10, '12': 5240.10, '14': 5240.10, '16': 5240.10, '18': 5240.10, '20': 5240.10,
+          '22': 5240.10, '24': 5240.10, '26': 5240.10, '28': 5240.10, '30': 5240.10, '32': 5240.10,
+          '34': 5240.10, '36': 5240.10, '38': 5240.10, '40': 5240.10
+        }
+      },
+      'O-2': {
+        minStep: '0',
+        rates: {
+          '0': 4781.70, '2': 5446.20, '3': 6272.40, '4': 6484.20, '6': 6618.00, '8': 6618.00,
+          '10': 6618.00, '12': 6618.00, '14': 6618.00, '16': 6618.00, '18': 6618.00, '20': 6618.00,
+          '22': 6618.00, '24': 6618.00, '26': 6618.00, '28': 6618.00, '30': 6618.00, '32': 6618.00,
+          '34': 6618.00, '36': 6618.00, '38': 6618.00, '40': 6618.00
+        }
+      },
+      'O-3': {
+        minStep: '0',
+        rates: {
+          '0': 5533.80, '2': 6273.30, '3': 6770.70, '4': 7381.80, '6': 7735.80, '8': 8124.00,
+          '10': 8375.10, '12': 8787.60, '14': 9003.30, '16': 9003.30, '18': 9003.30, '20': 9003.30,
+          '22': 9003.30, '24': 9003.30, '26': 9003.30, '28': 9003.30, '30': 9003.30, '32': 9003.30,
+          '34': 9003.30, '36': 9003.30, '38': 9003.30, '40': 9003.30
+        }
+      },
+      'O-4': {
+        minStep: '0',
+        rates: {
+          '0': 6288.00, '2': 7279.50, '3': 7764.60, '4': 7872.90, '6': 8323.80, '8': 8807.40,
+          '10': 9410.10, '12': 9878.40, '14': 10204.20, '16': 10391.40, '18': 10499.40, '20': 10499.40,
+          '22': 10499.40, '24': 10499.40, '26': 10499.40, '28': 10499.40, '30': 10499.40, '32': 10499.40,
+          '34': 10499.40, '36': 10499.40, '38': 10499.40, '40': 10499.40
+        }
+      },
+      'O-5': {
+        minStep: '0',
+        rates: {
+          '0': 7287.60, '2': 8212.50, '3': 8781.00, '4': 8888.10, '6': 9243.00, '8': 9667.80,
+          '10': 10144.80, '12': 10494.90, '14': 10947.30, '16': 11639.70, '18': 11969.10, '20': 12294.60,
+          '22': 12664.20, '24': 12664.20, '26': 12664.20, '28': 12664.20, '30': 12664.20, '32': 12664.20,
+          '34': 12664.20, '36': 12664.20, '38': 12664.20, '40': 12664.20
+        }
+      },
+      'O-6': {
+        minStep: '0',
+        cappedFrom: '30',
+        rates: {
+          '0': 8742.00, '2': 9604.50, '3': 10234.80, '4': 10234.80, '6': 10273.80, '8': 10714.50,
+          '10': 10772.70, '12': 10772.70, '14': 11385.00, '16': 12468.30, '18': 13103.70, '20': 13738.50,
+          '22': 14099.70, '24': 14466.00, '26': 15175.50, '28': 15175.50,
+          '30': EXEC_CAP_LEVEL_V, '32': EXEC_CAP_LEVEL_V, '34': EXEC_CAP_LEVEL_V,
+          '36': EXEC_CAP_LEVEL_V, '38': EXEC_CAP_LEVEL_V, '40': EXEC_CAP_LEVEL_V
+        }
+      },
+      'O-7': {
+        minStep: '0',
+        rates: {
+          '0': 11526.00, '2': 12061.50, '3': 12309.60, '4': 12506.40, '6': 12862.80, '8': 13215.30,
+          '10': 13622.70, '12': 14028.90, '14': 14436.60, '16': 15717.00, '18': 16797.90, '20': 16797.90,
+          '22': 16797.90, '24': 16797.90, '26': 16883.70, '28': 16883.70, '30': 17221.50, '32': 17221.50,
+          '34': 17221.50, '36': 17221.50, '38': 17221.50, '40': 17221.50
+        }
+      },
+      'O-8': {
+        minStep: '0',
+        cappedFrom: '34',
+        rates: {
+          '0': 13872.00, '2': 14326.80, '3': 14628.30, '4': 14712.60, '6': 15089.10, '8': 15717.00,
+          '10': 15863.40, '12': 16460.70, '14': 16632.00, '16': 17146.20, '18': 17890.50, '20': 18576.60,
+          '22': 18999.90, '24': 18999.90, '26': 18999.90, '28': 18999.90, '30': 18999.90,
+          '32': 18999.90, '34': EXEC_CAP_LEVEL_II, '36': EXEC_CAP_LEVEL_II, '38': EXEC_CAP_LEVEL_II, '40': EXEC_CAP_LEVEL_II
+        }
+      },
+      'O-9': {
+        minStep: '20',
+        cappedFrom: '20',
+        rates: {
+          '20': EXEC_CAP_LEVEL_II, '22': EXEC_CAP_LEVEL_II, '24': EXEC_CAP_LEVEL_II, '26': EXEC_CAP_LEVEL_II,
+          '28': EXEC_CAP_LEVEL_II, '30': EXEC_CAP_LEVEL_II, '32': EXEC_CAP_LEVEL_II, '34': EXEC_CAP_LEVEL_II,
+          '36': EXEC_CAP_LEVEL_II, '38': EXEC_CAP_LEVEL_II, '40': EXEC_CAP_LEVEL_II
+        }
+      },
+      'O-10': {
+        minStep: '20',
+        cappedFrom: '20',
+        rates: {
+          '20': EXEC_CAP_LEVEL_II, '22': EXEC_CAP_LEVEL_II, '24': EXEC_CAP_LEVEL_II, '26': EXEC_CAP_LEVEL_II,
+          '28': EXEC_CAP_LEVEL_II, '30': EXEC_CAP_LEVEL_II, '32': EXEC_CAP_LEVEL_II, '34': EXEC_CAP_LEVEL_II,
+          '36': EXEC_CAP_LEVEL_II, '38': EXEC_CAP_LEVEL_II, '40': EXEC_CAP_LEVEL_II
+        }
+      }
+    };
+
+    // Branch Rank Titles by Grade
+    const GRADE_CATALOG = [
+      {
+        group: 'Enlisted Grades (E-1 to E-9)',
+        grades: [
+          { code: 'E-1', ALL: 'Private / Seaman Recruit / Airman Basic', AAF: 'Private / Airman Basic / Specialist 1', NCG: 'Seaman Recruit (SR)', USMC: 'Private (Pvt)' },
+          { code: 'E-2', ALL: 'Private E-2 / Seaman Apprentice / Airman', AAF: 'Private (PV2) / Airman / Specialist 2', NCG: 'Seaman Apprentice (SA)', USMC: 'Private First Class (PFC)' },
+          { code: 'E-3', ALL: 'PFC / Seaman / Airman First Class / LCpl', AAF: 'Private First Class / Airman 1st Class / Spc 3', NCG: 'Seaman (SN)', USMC: 'Lance Corporal (LCpl)' },
+          { code: 'E-4', ALL: 'Corporal / Specialist / Petty Officer 3rd Class / SrA', AAF: 'Corporal / Specialist / Senior Airman', NCG: 'Petty Officer Third Class (PO3)', USMC: 'Corporal (Cpl)' },
+          { code: 'E-5', ALL: 'Sergeant / Petty Officer 2nd Class / Staff Sgt', AAF: 'Sergeant (SGT) / Staff Sergeant (SSgt)', NCG: 'Petty Officer Second Class (PO2)', USMC: 'Sergeant (Sgt)' },
+          { code: 'E-6', ALL: 'Staff Sergeant / Petty Officer 1st Class / Tech Sgt', AAF: 'Staff Sergeant (SSG) / Technical Sergeant (TSgt)', NCG: 'Petty Officer First Class (PO1)', USMC: 'Staff Sergeant (SSgt)' },
+          { code: 'E-7', ALL: 'Sergeant First Class / Chief Petty Officer / Master Sgt', AAF: 'Sergeant First Class (SFC) / Master Sergeant (MSgt)', NCG: 'Chief Petty Officer (CPO)', USMC: 'Gunnery Sergeant (GySgt)' },
+          { code: 'E-8', ALL: 'Master Sgt / 1st Sgt / Senior Chief Petty Officer', AAF: 'Master Sergeant / First Sergeant / Senior Master Sgt', NCG: 'Senior Chief Petty Officer (SCPO)', USMC: 'Master Sergeant / First Sergeant' },
+          { code: 'E-9', ALL: 'Sergeant Major / Master Chief Petty Officer / Chief MSgt', AAF: 'Sergeant Major (SGM/CSM) / Chief Master Sgt (CMSgt)', NCG: 'Master Chief Petty Officer (MCPO)', USMC: 'Master Gunnery Sgt / Sergeant Major' }
+        ]
+      },
+      {
+        group: 'Warrant Officer Grades (W-1 to W-5)',
+        grades: [
+          { code: 'W-1', ALL: 'Warrant Officer 1 (WO1)', AAF: 'Warrant Officer 1 (WO1)', NCG: 'Warrant Officer 1 (WO1)', USMC: 'Warrant Officer 1 (WO1)' },
+          { code: 'W-2', ALL: 'Chief Warrant Officer 2 (CW2 / CWO2)', AAF: 'Chief Warrant Officer 2 (CW2)', NCG: 'Chief Warrant Officer 2 (CWO2)', USMC: 'Chief Warrant Officer 2 (CWO2)' },
+          { code: 'W-3', ALL: 'Chief Warrant Officer 3 (CW3 / CWO3)', AAF: 'Chief Warrant Officer 3 (CW3)', NCG: 'Chief Warrant Officer 3 (CWO3)', USMC: 'Chief Warrant Officer 3 (CWO3)' },
+          { code: 'W-4', ALL: 'Chief Warrant Officer 4 (CW4 / CWO4)', AAF: 'Chief Warrant Officer 4 (CW4)', NCG: 'Chief Warrant Officer 4 (CWO4)', USMC: 'Chief Warrant Officer 4 (CWO4)' },
+          { code: 'W-5', ALL: 'Chief Warrant Officer 5 (CW5 / CWO5)', AAF: 'Chief Warrant Officer 5 (CW5)', NCG: 'Chief Warrant Officer 5 (CWO5)', USMC: 'Chief Warrant Officer 5 (CWO5)' }
+        ]
+      },
+      {
+        group: 'Commissioned Officer Grades (O-1E to O-10)',
+        grades: [
+          { code: 'O-1E', ALL: 'Second Lieutenant / Ensign (Prior Enlisted >4 yrs)', AAF: 'Second Lieutenant (2LT / 2d Lt - Prior Enl)', NCG: 'Ensign (ENS - Prior Enl)', USMC: 'Second Lieutenant (2ndLt - Prior Enl)' },
+          { code: 'O-2E', ALL: 'First Lieutenant / Lieutenant JG (Prior Enlisted >4 yrs)', AAF: 'First Lieutenant (1LT / 1st Lt - Prior Enl)', NCG: 'Lieutenant Junior Grade (LTJG - Prior Enl)', USMC: 'First Lieutenant (1stLt - Prior Enl)' },
+          { code: 'O-3E', ALL: 'Captain / Lieutenant (Prior Enlisted >4 yrs)', AAF: 'Captain (CPT / Capt - Prior Enl)', NCG: 'Lieutenant (LT - Prior Enl)', USMC: 'Captain (Capt - Prior Enl)' },
+          { code: 'O-1', ALL: 'Second Lieutenant / Ensign', AAF: 'Second Lieutenant (2LT / 2d Lt)', NCG: 'Ensign (ENS)', USMC: 'Second Lieutenant (2ndLt)' },
+          { code: 'O-2', ALL: 'First Lieutenant / Lieutenant Junior Grade', AAF: 'First Lieutenant (1LT / 1st Lt)', NCG: 'Lieutenant Junior Grade (LTJG)', USMC: 'First Lieutenant (1stLt)' },
+          { code: 'O-3', ALL: 'Captain / Lieutenant', AAF: 'Captain (CPT / Capt)', NCG: 'Lieutenant (LT)', USMC: 'Captain (Capt)' },
+          { code: 'O-4', ALL: 'Major / Lieutenant Commander', AAF: 'Major (MAJ / Maj)', NCG: 'Lieutenant Commander (LCDR)', USMC: 'Major (Maj)' },
+          { code: 'O-5', ALL: 'Lieutenant Colonel / Commander', AAF: 'Lieutenant Colonel (LTC / Lt Col)', NCG: 'Commander (CDR)', USMC: 'Lieutenant Colonel (LtCol)' },
+          { code: 'O-6', ALL: 'Colonel / Captain', AAF: 'Colonel (COL / Col)', NCG: 'Captain (CAPT)', USMC: 'Colonel (Col)' },
+          { code: 'O-7', ALL: 'Brigadier General / Rear Admiral (Lower Half)', AAF: 'Brigadier General (BG / Brig Gen)', NCG: 'Rear Admiral Lower Half (RDML)', USMC: 'Brigadier General (BGen)' },
+          { code: 'O-8', ALL: 'Major General / Rear Admiral (Upper Half)', AAF: 'Major General (MG / Maj Gen)', NCG: 'Rear Admiral Upper Half (RADM)', USMC: 'Major General (MajGen)' },
+          { code: 'O-9', ALL: 'Lieutenant General / Vice Admiral', AAF: 'Lieutenant General (LTG / Lt Gen)', NCG: 'Vice Admiral (VADM)', USMC: 'Lieutenant General (LtGen)' },
+          { code: 'O-10', ALL: 'General / Admiral', AAF: 'General (GEN / Gen)', NCG: 'Admiral (ADM)', USMC: 'General (Gen)' }
+        ]
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * APPLICATION STATE
+     * ============================================================================
+     */
+    const state = {
+      branchFilter: 'ALL',
+      grade: 'E-7',
+      longevity: '20',
+      payBase: 6245.70,
+      isCustomPayBase: false,
+      points: 3200,
+      system: 'HIGH3', // 'HIGH3' or 'BRS'
+      qualifyingPeriods: 0,
+      retireeDob: '1984-06-15',
+      vaRating: 0,
+      vaDependent: 'ALONE',
+      vaAddChildren: 0,
+      vaChildren: [], // Array of { dob: 'YYYY-MM-DD', inSchool23: boolean }
+      isCrsc: false,
+      sbpCoverage: 'NONE',     // 'NONE' | 'SPOUSE' | 'SPOUSE_CHILD' | 'CHILD_ONLY'
+      rcsdpOption: 'OPTION_A', // 'OPTION_A' | 'OPTION_B' | 'OPTION_C'
+      sbpBaseType: 'FULL',     // 'FULL' | 'CUSTOM'
+      sbpCustomBase: 1000,
+      includeCola: false,
+      chartMode: 'CUMULATIVE' // 'CUMULATIVE' or 'ANNUAL'
+    };
+
+    const MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;
+
+    function getReferenceToday() {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+
+    function formatIsoDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseIsoDate(str) {
+      if (!str || typeof str !== 'string') return null;
+      const parts = str.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return null;
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function addYearsAndMonths(baseDate, years, months = 0) {
+      const targetYear = baseDate.getFullYear() + years;
+      const targetMonth = baseDate.getMonth() + months;
+      const day = baseDate.getDate();
+      // Clamp day to end of target month (handles Feb 29 leap birthdays cleanly)
+      const maxDayInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+      return new Date(targetYear, targetMonth, Math.min(day, maxDayInMonth));
+    }
+
+    /**
+     * ============================================================================
+     * NUMBER, CURRENCY & TOAST FORMATTING UTILITIES
+     * ============================================================================
+     */
+    function fmtNumber(num) {
+      return Math.round(Number(num) || 0).toLocaleString('en-US');
+    }
+
+    function fmtWholeDollar(num) {
+      const val = Math.round(Number(num) || 0);
+      return '$' + val.toLocaleString('en-US');
+    }
+
+    function fmtExactDollar(num) {
+      const val = Number(num) || 0;
+      return '$' + val.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    let toastTimeout = null;
+    function showToast(message) {
+      const banner = document.getElementById('toastBanner');
+      const msgEl = document.getElementById('toastMessage');
+      if (!banner || !msgEl) return;
+
+      msgEl.textContent = message;
+      banner.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        banner.classList.remove('translate-y-2', 'opacity-0');
+        banner.classList.add('translate-y-0', 'opacity-100');
+      });
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.remove('translate-y-0', 'opacity-100');
+        banner.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => banner.classList.add('hidden'), 300);
+      }, 3200);
+    }
+
+    /**
+     * ============================================================================
+     * DROPDOWN POPULATION & 2026 DFAS PAY TABLE LOOKUP HELPERS
+     * ============================================================================
+     */
+    function populateGradeSelect() {
+      const select = document.getElementById('payGradeSelect');
+      if (!select) return;
+      const filterKey = state.branchFilter || 'ALL';
+      select.innerHTML = '';
+
+      GRADE_CATALOG.forEach(groupObj => {
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = groupObj.group;
+
+        groupObj.grades.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.code;
+          const rankTitle = item[filterKey] || item.ALL;
+          opt.textContent = `${item.code} — ${rankTitle}`;
+          if (item.code === state.grade) {
+            opt.selected = true;
+          }
+          optgroup.appendChild(opt);
+        });
+
+        select.appendChild(optgroup);
+      });
+
+      select.value = state.grade;
+    }
+
+    function populateLongevitySelect() {
+      const select = document.getElementById('longevitySelect');
+      if (!select) return;
+      select.innerHTML = '';
+
+      LONGEVITY_STEPS.forEach(step => {
+        const opt = document.createElement('option');
+        opt.value = step.key;
+        opt.textContent = step.label;
+        if (step.key === state.longevity) {
+          opt.selected = true;
+        }
+        select.appendChild(opt);
+      });
+
+      select.value = state.longevity;
+    }
+
+    function resolvePayTableRate() {
+      const gradeEntry = PAY_TABLE_2026[state.grade] || PAY_TABLE_2026['E-7'];
+      const minStepNum = parseInt(gradeEntry.minStep, 10) || 0;
+      const currentStepNum = parseInt(state.longevity, 10) || 0;
+
+      const noticeEl = document.getElementById('longevityNotice');
+      const noticeTextEl = document.getElementById('longevityNoticeText');
+
+      let effectiveStep = state.longevity;
+      if (currentStepNum < minStepNum) {
+        effectiveStep = gradeEntry.minStep;
+        state.longevity = effectiveStep;
+        const lonSelect = document.getElementById('longevitySelect');
+        if (lonSelect) lonSelect.value = effectiveStep;
+
+        if (noticeEl && noticeTextEl) {
+          const minStepObj = LONGEVITY_STEPS.find(s => s.key === effectiveStep);
+          noticeTextEl.textContent = `${state.grade} requires a minimum longevity tier of ${minStepObj ? minStepObj.label : effectiveStep + ' yrs'} on the DFAS pay scale. Adjusted automatically.`;
+          noticeEl.classList.remove('hidden');
+        }
+      } else if (noticeEl) {
+        noticeEl.classList.add('hidden');
+      }
+
+      const dfasRate = gradeEntry.rates[effectiveStep] ?? Object.values(gradeEntry.rates)[0] ?? 0;
+
+      const lookupDisplay = document.getElementById('dfasLookupDisplay');
+      if (lookupDisplay) {
+        lookupDisplay.textContent = fmtExactDollar(dfasRate);
+      }
+
+      const execCapNote = document.getElementById('execCapNote');
+      if (execCapNote) {
+        const isCapped = gradeEntry.cappedFrom && parseInt(effectiveStep, 10) >= parseInt(gradeEntry.cappedFrom, 10);
+        execCapNote.classList.toggle('hidden', !isCapped);
+      }
+
+      const payBaseInput = document.getElementById('payBaseInput');
+      const payTableBadge = document.getElementById('payTableBadge');
+
+      if (!state.isCustomPayBase) {
+        state.payBase = dfasRate;
+        if (payBaseInput) payBaseInput.value = dfasRate.toFixed(2);
+        if (payTableBadge) {
+          payTableBadge.textContent = '2026 Table';
+          payTableBadge.className = 'absolute inset-y-0 right-2 my-auto h-6 px-2 rounded-lg text-[10px] font-bold uppercase tracking-wide flex items-center bg-emerald-100 text-emerald-800 border border-emerald-200';
+        }
+      } else if (payTableBadge) {
+        payTableBadge.textContent = 'Custom Base';
+        payTableBadge.className = 'absolute inset-y-0 right-2 my-auto h-6 px-2 rounded-lg text-[10px] font-bold uppercase tracking-wide flex items-center bg-amber-100 text-amber-800 border border-amber-200';
+      }
+
+      return dfasRate;
+    }
+
+    /**
+     * ============================================================================
+     * VA DISABILITY & DUAL-COMPENSATION ENGINE (38 U.S.C. § 5304 / 10 U.S.C. § 1414)
+     * Supports dynamic step-down as dependent children reach their removal date.
+     * ============================================================================
+     */
+    function getTotalChildCount(depTier, addChildren) {
+      const hasBaseChild = (depTier === 'SPOUSE_CHILD' || depTier === 'CHILD_ONLY') ? 1 : 0;
+      const extra = Math.max(0, Math.floor(Number(addChildren) || 0));
+      return hasBaseChild + extra;
+    }
+
+    function getChildRemovalDate(childObj) {
+      const dob = parseIsoDate(childObj.dob) || getReferenceToday();
+      const cutoffAge = childObj.inSchool23 ? 23 : 18;
+      return addYearsAndMonths(dob, cutoffAge, 0);
+    }
+
+    function getComputedChildRemovalDates() {
+      return state.vaChildren.map(child => formatIsoDate(getChildRemovalDate(child)));
+    }
+
+    function syncChildrenBirthdays() {
+      const rating = Number(state.vaRating) || 0;
+      const totalKids = rating >= 30 ? getTotalChildCount(state.vaDependent, state.vaAddChildren) : 0;
+      const today = getReferenceToday();
+
+      // Expand array with sensible default child birthdays (e.g., 12 yrs old, 9 yrs old, 6 yrs old)
+      while (state.vaChildren.length < totalKids) {
+        const idx = state.vaChildren.length;
+        const defaultChildAge = Math.max(2, 12 - (idx * 3));
+        const defaultDob = new Date(today.getFullYear() - defaultChildAge, 5, 15);
+        state.vaChildren.push({
+          dob: formatIsoDate(defaultDob),
+          inSchool23: false
+        });
+      }
+      if (state.vaChildren.length > totalKids) {
+        state.vaChildren = state.vaChildren.slice(0, totalKids);
+      }
+
+      const container = document.getElementById('vaChildrenDatesContainer');
+      const listEl = document.getElementById('vaChildrenDatesList');
+      if (!container || !listEl) return;
+
+      if (totalKids === 0) {
+        container.classList.add('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      container.classList.remove('hidden');
+      listEl.innerHTML = '';
+
+      const hasBaseChild = (state.vaDependent === 'SPOUSE_CHILD' || state.vaDependent === 'CHILD_ONLY');
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const curYear = today.getFullYear();
+
+      for (let i = 0; i < totalKids; i++) {
+        const child = state.vaChildren[i];
+        const dobDate = parseIsoDate(child.dob) || today;
+        const dobYear = dobDate.getFullYear();
+        const dobMonth = dobDate.getMonth() + 1; // 1..12
+        const dobDay = dobDate.getDate();
+
+        const removalDate = getChildRemovalDate(child);
+        const childCurAge = Math.max(0, (today - dobDate) / MS_PER_YEAR);
+        const isAgedOut = removalDate <= today;
+        const cutoffAge = child.inSchool23 ? 23 : 18;
+
+        const row = document.createElement('div');
+        row.className = 'bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-2';
+
+        const roleLabel = (i === 0 && hasBaseChild) ? 'Child 1 (Base Tier)' : `Child ${i + 1} (Add'l)`;
+
+        // Build Month options
+        const monthOptionsHtml = monthNames.map((mName, mIdx) => {
+          const mVal = mIdx + 1;
+          return `<option value="${mVal}" ${mVal === dobMonth ? 'selected' : ''}>${mName}</option>`;
+        }).join('');
+
+        // Build Day options (clamped to actual days in selected month/year)
+        const maxDays = new Date(dobYear, dobMonth, 0).getDate();
+        let dayOptionsHtml = '';
+        for (let d = 1; d <= maxDays; d++) {
+          dayOptionsHtml += `<option value="${d}" ${d === dobDay ? 'selected' : ''}>${String(d).padStart(2, '0')}</option>`;
+        }
+
+        // Build Year options (from current year back 30 years)
+        let yearOptionsHtml = '';
+        for (let y = curYear; y >= curYear - 30; y--) {
+          yearOptionsHtml += `<option value="${y}" ${y === dobYear ? 'selected' : ''}>${y}</option>`;
+        }
+
+        row.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-navy-900">${roleLabel}</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded ${isAgedOut ? 'bg-rose-100 text-rose-700 font-bold' : 'bg-emerald-100 text-emerald-800'}">
+                ${isAgedOut ? `Aged Out (${cutoffAge})` : `Age ${childCurAge.toFixed(1)} • Drops ${formatIsoDate(removalDate)}`}
+              </span>
+            </div>
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${child.inSchool23 ? 'bg-navy-900 text-white border-navy-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'} text-[11px] font-bold cursor-pointer select-none transition">
+              <input
+                type="checkbox"
+                data-child-idx="${i}"
+                ${child.inSchool23 ? 'checked' : ''}
+                class="va-child-school23-chk sr-only"
+              />
+              <span>Age 23 (School)</span>
+            </label>
+          </div>
+          <div class="space-y-1">
+            <span class="block text-[11px] font-medium text-slate-500">Child's Birthday (Month / Day / Year):</span>
+            <div class="grid grid-cols-12 gap-1.5">
+              <select
+                aria-label="Child ${i + 1} Birth Month"
+                data-child-idx="${i}"
+                data-part="month"
+                class="va-child-dob-part col-span-4 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-navy-900 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 outline-none cursor-pointer"
+              >
+                ${monthOptionsHtml}
+              </select>
+              <select
+                aria-label="Child ${i + 1} Birth Day"
+                data-child-idx="${i}"
+                data-part="day"
+                class="va-child-dob-part col-span-3 rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs font-semibold text-navy-900 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 outline-none cursor-pointer"
+              >
+                ${dayOptionsHtml}
+              </select>
+              <select
+                aria-label="Child ${i + 1} Birth Year"
+                data-child-idx="${i}"
+                data-part="year"
+                class="va-child-dob-part col-span-5 rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs font-semibold text-navy-900 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 outline-none cursor-pointer"
+              >
+                ${yearOptionsHtml}
+              </select>
+            </div>
+          </div>
+        `;
+
+        listEl.appendChild(row);
+      }
+
+      listEl.querySelectorAll('.va-child-dob-part').forEach(sel => {
+        sel.addEventListener('change', (e) => {
+          const idx = parseInt(e.target.dataset.childIdx, 10);
+          if (isNaN(idx) || !state.vaChildren[idx]) return;
+
+          const monthEl = listEl.querySelector(`.va-child-dob-part[data-child-idx="${idx}"][data-part="month"]`);
+          const dayEl   = listEl.querySelector(`.va-child-dob-part[data-child-idx="${idx}"][data-part="day"]`);
+          const yearEl  = listEl.querySelector(`.va-child-dob-part[data-child-idx="${idx}"][data-part="year"]`);
+
+          const y = parseInt(yearEl.value, 10);
+          const m = parseInt(monthEl.value, 10);
+          const maxDay = new Date(y, m, 0).getDate();
+          const d = Math.min(parseInt(dayEl.value, 10), maxDay);
+
+          state.vaChildren[idx].dob = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          calculateRetirement();
+        });
+      });
+
+      listEl.querySelectorAll('.va-child-school23-chk').forEach(chk => {
+        chk.addEventListener('change', (e) => {
+          const idx = parseInt(e.target.dataset.childIdx, 10);
+          if (!isNaN(idx)) {
+            state.vaChildren[idx].inSchool23 = e.target.checked;
+            calculateRetirement();
+            showToast(
+              e.target.checked
+                ? `Child ${idx + 1} extended to age 23 (full-time school attendance).`
+                : `Child ${idx + 1} set to standard age 18 removal.`
+            );
+          }
+        });
+      });
+    }
+
+    function getVaMonthlyAtDate(rating, depTier, addChildren, removalDates, targetDate) {
+      const rateRow = VA_RATES_2026[rating] || VA_RATES_2026[0];
+      if (rating === 0) {
+        return { monthly: 0, activeChildren: 0, effectiveTier: 'ALONE' };
+      }
+      if (rating < 30) {
+        return { monthly: rateRow.ALONE, activeChildren: 0, effectiveTier: depTier };
+      }
+
+      const totalKids = getTotalChildCount(depTier, addChildren);
+      let activeChildren = 0;
+      for (let i = 0; i < totalKids; i++) {
+        const remDate = parseIsoDate(removalDates[i]);
+        if (!remDate || remDate > targetDate) {
+          activeChildren++;
+        }
+      }
+
+      const hasSpouse = (depTier === 'SPOUSE' || depTier === 'SPOUSE_CHILD');
+      let effectiveTier = 'ALONE';
+      let extraChildren = 0;
+
+      if (hasSpouse) {
+        if (activeChildren >= 1) {
+          effectiveTier = 'SPOUSE_CHILD';
+          extraChildren = activeChildren - 1;
+        } else {
+          effectiveTier = 'SPOUSE';
+          extraChildren = 0;
+        }
+      } else {
+        if (activeChildren >= 1) {
+          effectiveTier = 'CHILD_ONLY';
+          extraChildren = activeChildren - 1;
+        } else {
+          effectiveTier = 'ALONE';
+          extraChildren = 0;
+        }
+      }
+
+      const baseAmt = rateRow[effectiveTier] || 0;
+      const kidsAddon = extraChildren * (rateRow.ADD_CHILD_U18 || 0);
+      const monthly = Math.round((baseAmt + kidsAddon) * 100) / 100;
+
+      return { monthly, activeChildren, effectiveTier };
+    }
+
+    /**
+     * ============================================================================
+     * SURVIVOR BENEFIT PLAN (RCSBP / SBP) CALCULATION ENGINE (10 U.S.C. Ch. 73)
+     * ============================================================================
+     */
+    function calculateSbpDetails(grossRetiredMonthly, startAgeExact) {
+      const coverage = state.sbpCoverage || 'NONE';
+      if (coverage === 'NONE' || grossRetiredMonthly <= 0) {
+        return {
+          active: false,
+          coverage: 'NONE',
+          rcsdpOption: state.rcsdpOption,
+          coveredBase: 0,
+          ratePct: 0,
+          monthlyPremium: 0,
+          survivorMonthly: 0,
+          survivorAnnual: 0,
+          paidUpAge: Math.max(70, startAgeExact + 30)
+        };
+      }
+
+      // Covered Base Amount: Full Gross Retired Pay or Custom Base ($300 statutory floor, capped at Gross Retired Pay)
+      let coveredBase = grossRetiredMonthly;
+      if (state.sbpBaseType === 'CUSTOM') {
+        const minBase = Math.min(300, grossRetiredMonthly);
+        coveredBase = Math.min(grossRetiredMonthly, Math.max(minBase, Number(state.sbpCustomBase) || 300));
+      }
+
+      // Base SBP Rate by Beneficiary Tier
+      let baseRate = 0.065; // Standard 6.5% Spouse rate
+      if (coverage === 'SPOUSE_CHILD') {
+        baseRate = 0.067; // 6.5% Spouse + ~0.20% actuarial child rider
+      } else if (coverage === 'CHILD_ONLY') {
+        baseRate = 0.0075; // ~0.75% average actuarial child-only factor
+      }
+
+      // RCSBP Gray-Area Reserve Add-On (applies to Spouse / Spouse+Child when Option B or C elected)
+      let rcsdpAddon = 0;
+      if (coverage === 'SPOUSE' || coverage === 'SPOUSE_CHILD') {
+        if (state.rcsdpOption === 'OPTION_B') rcsdpAddon = 0.012; // ~1.2% deferred Gray-Area annuity add-on
+        if (state.rcsdpOption === 'OPTION_C') rcsdpAddon = 0.018; // ~1.8% immediate Gray-Area annuity add-on
+      } else if (coverage === 'CHILD_ONLY') {
+        if (state.rcsdpOption === 'OPTION_B') rcsdpAddon = 0.0015;
+        if (state.rcsdpOption === 'OPTION_C') rcsdpAddon = 0.0025;
+      }
+
+      const totalRate = baseRate + rcsdpAddon;
+      const monthlyPremium = Math.round(coveredBase * totalRate * 100) / 100;
+      const survivorMonthly = Math.round(coveredBase * 0.55 * 100) / 100;
+      const survivorAnnual = Math.round(survivorMonthly * 12 * 100) / 100;
+
+      // Paid-Up SBP under 10 U.S.C. § 1452(j): Age 70 AND 360 months (30 years) of paid premiums
+      const paidUpAge = Math.max(70, startAgeExact + 30);
+
+      return {
+        active: true,
+        coverage,
+        rcsdpOption: state.rcsdpOption,
+        coveredBase,
+        ratePct: totalRate * 100,
+        monthlyPremium,
+        survivorMonthly,
+        survivorAnnual,
+        paidUpAge
+      };
+    }
+
+    function calculateVaAndDualPay(grossRetiredMonthly, sbpMonthlyPremium = 0, targetDate = getReferenceToday()) {
+      const rating = Number(state.vaRating) || 0;
+      const depTier = state.vaDependent || 'ALONE';
+      const extraKids = rating >= 30 ? Math.max(0, Math.floor(Number(state.vaAddChildren) || 0)) : 0;
+      const removalDates = getComputedChildRemovalDates();
+
+      const vaSnapshot = getVaMonthlyAtDate(rating, depTier, extraKids, removalDates, targetDate);
+      const vaMonthly = vaSnapshot.monthly;
+
+      // Retired pay remaining after pre-tax SBP deduction
+      const postSbpRetiredMonthly = Math.max(0, Math.round((grossRetiredMonthly - sbpMonthlyPremium) * 100) / 100);
+
+      let vaWaiverMonthly = 0;
+      let netTaxableRetiredMonthly = postSbpRetiredMonthly;
+      let crscRestorationMonthly = 0;
+      let ruleStatus = 'NONE'; // 'NONE' | 'OFFSET' | 'CRSC' | 'CRDP'
+
+      if (rating === 0) {
+        ruleStatus = 'NONE';
+      } else if (rating >= 50) {
+        // Automatic CRDP for 50% - 100% ratings (10 U.S.C. § 1414)
+        ruleStatus = 'CRDP';
+        vaWaiverMonthly = 0;
+        netTaxableRetiredMonthly = postSbpRetiredMonthly;
+      } else {
+        // 10% - 40% rating: Dollar-for-dollar VA waiver applies (38 U.S.C. § 5304)
+        vaWaiverMonthly = Math.min(postSbpRetiredMonthly, vaMonthly);
+        netTaxableRetiredMonthly = Math.max(0, Math.round((postSbpRetiredMonthly - vaWaiverMonthly) * 100) / 100);
+
+        if (state.isCrsc) {
+          ruleStatus = 'CRSC';
+          crscRestorationMonthly = vaWaiverMonthly; // Tax-free CRSC restores the waived retired pay
+        } else {
+          ruleStatus = 'OFFSET';
+        }
+      }
+
+      const totalTaxFreeMonthly = Math.round((vaMonthly + crscRestorationMonthly) * 100) / 100;
+      const combinedMonthly = Math.round((netTaxableRetiredMonthly + totalTaxFreeMonthly) * 100) / 100;
+
+      return {
+        rating,
+        vaMonthly,
+        activeChildren: vaSnapshot.activeChildren,
+        effectiveTier: vaSnapshot.effectiveTier,
+        sbpMonthlyPremium,
+        vaWaiverMonthly,
+        netTaxableRetiredMonthly,
+        crscRestorationMonthly,
+        totalTaxFreeMonthly,
+        combinedMonthly,
+        ruleStatus
+      };
+    }
+
+    /**
+     * ============================================================================
+     * STATUTORY RETIREMENT CALCULATION ENGINE (10 U.S.C. § 12739 & § 12731(f))
+     * ============================================================================
+     */
+    function calculateRetirement() {
+      const dfasRate = resolvePayTableRate();
+
+      // Step 1: Equivalent Active Service Years = Total Points / 360 (rounded to 2 decimal places per DoD FMR Vol 7B)
+      const rawEquivYears = state.points / 360;
+      const equivYears = Math.round(rawEquivYears * 100) / 100;
+
+      // Step 2: Multiplier Rate (2.5% High-3 vs 2.0% BRS)
+      const ratePerYear = state.system === 'HIGH3' ? 0.025 : 0.020;
+      const multiplierDecimal = equivYears * ratePerYear;
+      const multiplierPct = multiplierDecimal * 100;
+
+      // Alternative system comparison metrics
+      const high3MultDec = equivYears * 0.025;
+      const brsMultDec   = equivYears * 0.020;
+
+      // Step 3 & 4: Monthly Gross Pension (floored to nearest whole dollar per 10 U.S.C. § 12739(d))
+      const base = Math.max(0, Number(state.payBase) || 0);
+      const exactMonthly = base * multiplierDecimal;
+      const monthlyGross = Math.floor(exactMonthly);
+      const annualGross  = monthlyGross * 12;
+
+      const high3Monthly = Math.floor(base * high3MultDec);
+      const brsMonthly   = Math.floor(base * brsMultDec);
+
+      // Reduced Retirement Age Calculation (10 U.S.C. § 12731(f))
+      const clampedPeriods = Math.min(40, Math.max(0, Math.floor(state.qualifyingPeriods)));
+      const monthsReduced = clampedPeriods * 3;
+      const startAgeMonthsTotal = (60 * 12) - monthsReduced;
+      const startAgeYears = Math.floor(startAgeMonthsTotal / 12);
+      const startAgeRemMonths = startAgeMonthsTotal % 12;
+      const exactStartAgeDecimal = startAgeMonthsTotal / 12;
+
+      const startAgeFormatted = startAgeRemMonths === 0
+        ? `${startAgeYears} yrs`
+        : `${startAgeYears}y ${startAgeRemMonths}m`;
+      const inlineAgeFormatted = `${exactStartAgeDecimal.toFixed(2).replace(/\.00$/, '.0')} yrs`;
+
+      // Sync Dependent Children Birthdays UI
+      syncChildrenBirthdays();
+
+      // Compute Retiree Current Age & Exact Retirement Pay Eligibility Date from Retiree DOB
+      const today = getReferenceToday();
+      const retireeDobDate = parseIsoDate(state.retireeDob) || new Date(today.getFullYear() - 42, today.getMonth(), today.getDate());
+      const curAgeExact = Math.max(18, (today - retireeDobDate) / MS_PER_YEAR);
+      const curAgeFloor = Math.floor(curAgeExact);
+      const retPayStartDate = addYearsAndMonths(retireeDobDate, startAgeYears, startAgeRemMonths);
+
+      const retireeCurAgeBadge = document.getElementById('retireeCurAgeBadge');
+      if (retireeCurAgeBadge) {
+        retireeCurAgeBadge.textContent = `Age ${curAgeExact.toFixed(1)}`;
+      }
+
+      const sbpInfo = calculateSbpDetails(monthlyGross, exactStartAgeDecimal);
+      const vaNow = calculateVaAndDualPay(monthlyGross, 0, today);
+      const vaDual = calculateVaAndDualPay(monthlyGross, sbpInfo.monthlyPremium, retPayStartDate);
+
+      // Update SBP Input Controls & Summary Card
+      const rcsdpSelect = document.getElementById('rcsdpOptionSelect');
+      const sbpBaseBlock = document.getElementById('sbpBaseBlock');
+      const sbpCustomBaseWrap = document.getElementById('sbpCustomBaseWrap');
+      const sbpStatusPill = document.getElementById('sbpStatusPill');
+      const sbpSummaryCard = document.getElementById('sbpSummaryCard');
+      const p2SbpRow = document.getElementById('p2SbpRow');
+
+      if (sbpInfo.active) {
+        rcsdpSelect.disabled = false;
+        rcsdpSelect.className = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-navy-900 focus:border-indigo-700 outline-none transition';
+        sbpBaseBlock.classList.remove('hidden');
+        sbpCustomBaseWrap.classList.toggle('hidden', state.sbpBaseType !== 'CUSTOM');
+
+        sbpStatusPill.textContent = `${sbpInfo.ratePct.toFixed(2)}% • -${fmtExactDollar(sbpInfo.monthlyPremium)}/mo`;
+        sbpStatusPill.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-300';
+
+        sbpSummaryCard.classList.remove('hidden');
+        document.getElementById('sbpCardMonthlyCost').textContent = fmtExactDollar(sbpInfo.monthlyPremium);
+        document.getElementById('sbpCardCostSub').textContent = `${sbpInfo.ratePct.toFixed(2)}% of ${fmtExactDollar(sbpInfo.coveredBase)} base`;
+        document.getElementById('sbpCardAnnuityMonthly').textContent = fmtExactDollar(sbpInfo.survivorMonthly);
+        document.getElementById('sbpCardAnnuityAnnual').textContent = `${fmtExactDollar(sbpInfo.survivorAnnual)} / yr (55% of base)`;
+        document.getElementById('sbpCardPaidUpAge').textContent = `Paid-Up at Age ${sbpInfo.paidUpAge.toFixed(1).replace(/\.0$/, '')}`;
+
+        const optionDescMap = {
+          OPTION_A: 'Option A: No Gray-Area cover; starts at pay age',
+          OPTION_B: 'Option B: Gray-Area death pays at age 60',
+          OPTION_C: 'Option C: Gray-Area death pays immediately'
+        };
+        document.getElementById('sbpCardGrayAreaText').textContent = optionDescMap[sbpInfo.rcsdpOption] || '';
+
+        p2SbpRow.classList.remove('hidden');
+        document.getElementById('p2SbpLabel').textContent = `SBP / RCSBP Premium (${sbpInfo.ratePct.toFixed(2)}% Pre-Tax):`;
+        document.getElementById('p2SbpAmt').textContent = `-${fmtExactDollar(sbpInfo.monthlyPremium)}`;
+      } else {
+        rcsdpSelect.disabled = true;
+        rcsdpSelect.className = 'w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-500 focus:border-indigo-700 outline-none transition disabled:cursor-not-allowed';
+        sbpBaseBlock.classList.add('hidden');
+        sbpStatusPill.textContent = 'Declined ($0/mo)';
+        sbpStatusPill.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
+        sbpSummaryCard.classList.add('hidden');
+        p2SbpRow.classList.add('hidden');
+      }
+
+      // Update VA Input Visibility & Status Pill
+      const depBlock = document.getElementById('vaDependentsBlock');
+      const crscBlock = document.getElementById('crscBlock');
+      const vaStatusPill = document.getElementById('vaStatusPill');
+
+      if (vaDual.rating >= 30) {
+        depBlock.classList.remove('hidden');
+      } else {
+        depBlock.classList.add('hidden');
+      }
+
+      if (vaDual.rating >= 10 && vaDual.rating <= 40) {
+        crscBlock.classList.remove('hidden');
+      } else {
+        crscBlock.classList.add('hidden');
+      }
+
+      if (vaDual.rating === 0) {
+        vaStatusPill.textContent = 'No VA Rating';
+        vaStatusPill.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
+      } else if (vaDual.rating >= 50) {
+        vaStatusPill.textContent = `${vaDual.rating}% VA • CRDP Full Concurrent`;
+        vaStatusPill.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+      } else if (state.isCrsc) {
+        vaStatusPill.textContent = `${vaDual.rating}% VA • CRSC Restored`;
+        vaStatusPill.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300';
+      } else {
+        vaStatusPill.textContent = `${vaDual.rating}% VA • Offset Active`;
+        vaStatusPill.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200';
+      }
+
+      // Update Hero & Primary KPIs (Reflecting Phase 2 at Retirement Pay Eligibility Age)
+      document.getElementById('kpiCombinedMonthly').textContent = (vaDual.rating > 0 || sbpInfo.active)
+        ? fmtExactDollar(vaDual.combinedMonthly)
+        : fmtWholeDollar(monthlyGross);
+
+      document.getElementById('kpiCombinedSplitSub').innerHTML =
+        `Net Taxable Retired Pay: <strong class="font-mono text-white">${fmtExactDollar(vaDual.netTaxableRetiredMonthly)}</strong> &bull; Tax-Free VA/CRSC: <strong class="font-mono text-emerald-300">${fmtExactDollar(vaDual.totalTaxFreeMonthly)}</strong>`;
+
+      const heroBadge = document.getElementById('heroDualPayBadge');
+      if (vaDual.ruleStatus === 'CRDP') {
+        heroBadge.textContent = 'CRDP Concurrent Pay (50%+)';
+        heroBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-200 border border-emerald-400/40';
+      } else if (vaDual.ruleStatus === 'CRSC') {
+        heroBadge.textContent = 'CRSC Offset Restored';
+        heroBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/40';
+      } else if (vaDual.ruleStatus === 'OFFSET') {
+        heroBadge.textContent = 'VA Waiver Offset Applied';
+        heroBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-200 border border-rose-400/40';
+      } else {
+        heroBadge.textContent = 'Retired Pay Only';
+        heroBadge.className = 'text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-slate-200';
+      }
+
+      const combinedAnnual = vaDual.combinedMonthly * 12;
+      document.getElementById('kpiAnnualPay').textContent = (vaDual.rating > 0 || sbpInfo.active)
+        ? fmtExactDollar(combinedAnnual)
+        : fmtWholeDollar(annualGross);
+      document.getElementById('kpiAnnualSub').textContent = (vaDual.rating > 0 || sbpInfo.active)
+        ? `Tax-Free: ${fmtWholeDollar(vaDual.totalTaxFreeMonthly * 12)}/yr • Taxable: ${fmtWholeDollar(vaDual.netTaxableRetiredMonthly * 12)}/yr`
+        : `12 monthly payments at initial start rate`;
+
+      document.getElementById('kpiMultiplier').textContent = `${multiplierPct.toFixed(2)}%`;
+      document.getElementById('kpiEquivYearsSub').textContent = `${equivYears.toFixed(2)} yrs × ${(ratePerYear * 100).toFixed(1)}%`;
+      document.getElementById('kpiStartAge').textContent = startAgeFormatted;
+      document.getElementById('kpiAgeReductionSub').textContent = monthsReduced > 0
+        ? `-${monthsReduced} mos (${clampedPeriods} period${clampedPeriods === 1 ? '' : 's'})`
+        : 'Standard (0 mos early)';
+
+      document.getElementById('inlineStartAge').textContent = inlineAgeFormatted;
+      document.getElementById('equivYearsBadge').textContent = equivYears.toFixed(2);
+
+      const lonObj = LONGEVITY_STEPS.find(s => s.key === state.longevity);
+      document.getElementById('kpiGradeSummary').textContent = `${state.grade} • ${lonObj ? lonObj.label : ''}`;
+      document.getElementById('kpiSystemSummary').textContent = state.system === 'HIGH3'
+        ? 'Legacy High-3 (2.5%)'
+        : 'Blended Retirement (2.0%)';
+
+      // Update Dual-Compensation & VA Offset / CRDP Breakdown Card
+      const preRetEndAge = Math.max(curAgeFloor, Math.floor(exactStartAgeDecimal) - 1);
+      document.getElementById('phase1AgeTag').textContent = today < retPayStartDate
+        ? `Ages ${curAgeFloor}–${preRetEndAge}`
+        : `Active Now`;
+      document.getElementById('phase2AgeTag').textContent = `Age ${startAgeFormatted}+ (${formatIsoDate(retPayStartDate)})`;
+
+      document.getElementById('phase1VaMonthly').textContent = fmtExactDollar(vaNow.vaMonthly);
+      document.getElementById('phase1VaAnnual').textContent  = fmtExactDollar(vaNow.vaMonthly * 12);
+
+      document.getElementById('p2GrossRet').textContent = fmtExactDollar(monthlyGross);
+      document.getElementById('p2WaiverAmt').textContent = `-${fmtExactDollar(vaDual.vaWaiverMonthly)}`;
+      document.getElementById('p2NetTaxable').textContent = fmtExactDollar(vaDual.netTaxableRetiredMonthly);
+      document.getElementById('p2TaxFreeVa').textContent = `+${fmtExactDollar(vaDual.totalTaxFreeMonthly)}`;
+      document.getElementById('p2CombinedMonthly').textContent = fmtExactDollar(vaDual.combinedMonthly);
+      document.getElementById('p2CombinedAnnual').textContent = `${fmtExactDollar(combinedAnnual)} / yr`;
+
+      // Show Dependent Age-Out Notice in Phase 2 if children age out between now and retirement pay age
+      const depAgeOutNote = document.getElementById('p2DepAgeOutNote');
+      const totalSelectedKids = vaDual.rating >= 30 ? getTotalChildCount(state.vaDependent, state.vaAddChildren) : 0;
+      if (totalSelectedKids > 0 && vaDual.activeChildren < vaNow.activeChildren) {
+        depAgeOutNote.classList.remove('hidden');
+        depAgeOutNote.textContent = `Note: Dependent children drop from ${vaNow.activeChildren} today to ${vaDual.activeChildren} by ${formatIsoDate(retPayStartDate)} (Age ${startAgeFormatted}) based on their birthdays.`;
+      } else if (totalSelectedKids > 0 && vaDual.activeChildren > 0) {
+        depAgeOutNote.classList.remove('hidden');
+        depAgeOutNote.textContent = `Note: ${vaDual.activeChildren} child dependent(s) remain active at Age ${startAgeFormatted} and step down on their 18th/23rd birthdays.`;
+      } else {
+        depAgeOutNote.classList.add('hidden');
+      }
+
+      const vaRuleBadge = document.getElementById('vaRuleBadge');
+      const vaBanner = document.getElementById('vaStatutoryBanner');
+      const p2WaiverLabel = document.getElementById('p2WaiverLabel');
+
+      if (vaDual.ruleStatus === 'NONE') {
+        vaRuleBadge.textContent = '0% VA Rating';
+        vaRuleBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700';
+        p2WaiverLabel.textContent = 'VA Waiver / Offset (38 U.S.C. § 5304):';
+        vaBanner.innerHTML = 'Select a VA combined disability rating (10%–100%) on the left to compute tax-free VA compensation, automatic CRDP restoration (50%+), or VA waiver offset (10%–40%).';
+      } else if (vaDual.ruleStatus === 'CRDP') {
+        vaRuleBadge.textContent = 'CRDP Concurrent Pay (10 U.S.C. § 1414)';
+        vaRuleBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+        p2WaiverLabel.textContent = 'VA Waiver Offset (Waived by CRDP):';
+        vaBanner.innerHTML = `<strong>Concurrent Retirement &amp; Disability Pay (CRDP) Active:</strong> Because your VA rating is <strong>${vaDual.rating}% (50% or higher)</strong>, there is <strong>$0.00 offset</strong> once you reach your Reserve retirement pay age. You receive 100% of your taxable Reserve retired pay (${fmtExactDollar(monthlyGross)}/mo) plus 100% of your tax-free VA disability pay (${fmtExactDollar(vaDual.vaMonthly)}/mo).`;
+      } else if (vaDual.ruleStatus === 'CRSC') {
+        vaRuleBadge.textContent = 'CRSC Restored (10 U.S.C. § 1413a)';
+        vaRuleBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300';
+        p2WaiverLabel.textContent = 'Standard VA Waiver (Replaced by CRSC):';
+        vaBanner.innerHTML = `<strong>Combat-Related Special Compensation (CRSC) Active:</strong> Under 38 U.S.C. § 5304, your ${vaDual.rating}% VA rating waives ${fmtExactDollar(vaDual.vaWaiverMonthly)}/mo of taxable retired pay, but CRSC restores that <strong>${fmtExactDollar(vaDual.crscRestorationMonthly)}/mo</strong> as <strong>100% tax-free compensation</strong> alongside your ${fmtExactDollar(vaDual.vaMonthly)}/mo VA award.`;
+      } else {
+        vaRuleBadge.textContent = 'VA Waiver Offset Active (10%–40%)';
+        vaRuleBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200';
+        p2WaiverLabel.textContent = 'VA Waiver / Offset (38 U.S.C. § 5304):';
+        vaBanner.innerHTML = `<strong>Dollar-for-Dollar VA Waiver Applied:</strong> For ratings of <strong>10%–40%</strong> without CRSC, your gross Reserve retired pay is reduced dollar-for-dollar by your VA disability pay (${fmtExactDollar(vaDual.vaWaiverMonthly)}/mo). Your total monthly cash flow remains ${fmtExactDollar(vaDual.combinedMonthly)}/mo, but <strong>${fmtExactDollar(vaDual.totalTaxFreeMonthly)}/mo becomes 100% federal tax-free</strong>.`;
+      }
+
+      // Update Step-by-Step Audit Trail
+      document.getElementById('step1Calc').textContent = `${fmtNumber(state.points)} ÷ 360 = ${equivYears.toFixed(2)} years`;
+      document.getElementById('step2RateTag').textContent = `Yrs × ${(ratePerYear * 100).toFixed(1)}%`;
+      document.getElementById('step2Calc').textContent = `${equivYears.toFixed(2)} × ${(ratePerYear * 100).toFixed(1)}% = ${multiplierPct.toFixed(2)}%`;
+      document.getElementById('step3Calc').textContent = `${fmtExactDollar(base)} / month`;
+      document.getElementById('step4Calc').textContent = `${fmtExactDollar(base)} × ${multiplierPct.toFixed(2)}% = ${fmtExactDollar(exactMonthly)} → ${fmtWholeDollar(monthlyGross)}`;
+
+      // Update Side-by-Side Comparison Table (through Age 90)
+      const yearsToAge90 = Math.max(0, 90 - exactStartAgeDecimal);
+      const high3Life90 = Math.round(high3Monthly * 12 * yearsToAge90);
+      const brsLife90   = Math.round(brsMonthly * 12 * yearsToAge90);
+
+      document.getElementById('cmpHigh3Mult').textContent = `${(high3MultDec * 100).toFixed(2)}%`;
+      document.getElementById('cmpBrsMult').textContent   = `${(brsMultDec * 100).toFixed(2)}%`;
+      document.getElementById('cmpDiffMult').textContent  = `+${((high3MultDec - brsMultDec) * 100).toFixed(2)}%`;
+
+      document.getElementById('cmpHigh3Monthly').textContent = fmtWholeDollar(high3Monthly);
+      document.getElementById('cmpBrsMonthly').textContent   = fmtWholeDollar(brsMonthly);
+      document.getElementById('cmpDiffMonthly').textContent  = `+${fmtWholeDollar(high3Monthly - brsMonthly)}/mo`;
+
+      document.getElementById('cmpHigh3Annual').textContent = fmtWholeDollar(high3Monthly * 12);
+      document.getElementById('cmpBrsAnnual').textContent   = fmtWholeDollar(brsMonthly * 12);
+      document.getElementById('cmpDiffAnnual').textContent  = `+${fmtWholeDollar((high3Monthly - brsMonthly) * 12)}/yr`;
+
+      document.getElementById('cmpHigh3Life').textContent = fmtWholeDollar(high3Life90);
+      document.getElementById('cmpBrsLife').textContent   = fmtWholeDollar(brsLife90);
+      document.getElementById('cmpDiffLife').textContent  = `+${fmtWholeDollar(high3Life90 - brsLife90)}`;
+
+      // Update Chart Labels & Render D3 Stacked Chart
+      document.getElementById('chartCurAgeLabel').textContent = `Age ${curAgeFloor}`;
+      document.getElementById('chartStartAgeLabel').textContent = `Age ${startAgeFormatted}`;
+
+      renderPayoutChart({
+        currentAge: curAgeFloor,
+        retStartAge: exactStartAgeDecimal,
+        grossRetiredMonthly: monthlyGross,
+        sbpInfo,
+        vaRating: vaDual.rating,
+        vaDependent: state.vaDependent,
+        vaAddChildren: state.vaAddChildren,
+        vaChildRemovalDates: getComputedChildRemovalDates(),
+        isCrsc: state.isCrsc,
+        includeCola: state.includeCola,
+        chartMode: state.chartMode
+      });
+    }
+
+    /**
+     * ============================================================================
+     * D3 STACKED LIFETIME CASH-FLOW VISUALIZATION (Current Age to Age 90)
+     * Distinguishes Tax-Free VA/CRSC Pay (starting at Current Age, stepping down
+     * on dependent child removal dates) from Net Taxable Reserve Retired Pay.
+     * ============================================================================
+     */
+    function renderPayoutChart({ currentAge, retStartAge, grossRetiredMonthly, sbpInfo, vaRating, vaDependent, vaAddChildren, vaChildRemovalDates, isCrsc, includeCola, chartMode }) {
+      const container = document.getElementById('payoutChartContainer');
+      container.innerHTML = '';
+
+      const width = container.clientWidth || 600;
+      const height = container.clientHeight || 260;
+      const margin = { top: 18, right: 22, bottom: 34, left: 66 };
+      const innerW = Math.max(120, width - margin.left - margin.right);
+      const innerH = Math.max(100, height - margin.top - margin.bottom);
+
+      const startAgeInt = Math.min(89, Math.max(20, Math.floor(currentAge)));
+      const endAge = 90;
+      const colaRate = includeCola ? 0.025 : 0;
+      const today = getReferenceToday();
+
+      const series = [];
+      let cumTaxFree = 0;
+      let cumTaxable = 0;
+
+      for (let age = startAgeInt; age <= endAge; age++) {
+        const yrsElapsed = age - startAgeInt;
+        const colaFactor = Math.pow(1 + colaRate, yrsElapsed);
+
+        // Evaluate VA monthly rate across each of the 12 months in this age year so mid-year child removal dates are exact
+        let annualBaseVa = 0;
+        for (let m = 0; m < 12; m++) {
+          const monthDate = new Date(today.getFullYear() + yrsElapsed, today.getMonth() + m, 15);
+          const vaSnap = getVaMonthlyAtDate(vaRating, vaDependent, vaAddChildren, vaChildRemovalDates, monthDate);
+          annualBaseVa += vaSnap.monthly * colaFactor;
+        }
+        const avgVaMonthlyThisYear = annualBaseVa / 12;
+        const currGrossRetMonthly = grossRetiredMonthly * colaFactor;
+
+        // SBP Premium applies from retStartAge until Paid-Up SBP age (Age 70 + 30 yrs of premiums)
+        let currSbpMonthly = 0;
+        if (sbpInfo && sbpInfo.active && age < sbpInfo.paidUpAge) {
+          currSbpMonthly = sbpInfo.monthlyPremium * colaFactor;
+        }
+        const currPostSbpRetMonthly = Math.max(0, currGrossRetMonthly - currSbpMonthly);
+
+        // Determine fraction of this year during which Reserve Retired Pay is active
+        let retFraction = 0;
+        if (age >= Math.ceil(retStartAge)) {
+          retFraction = 1;
+        } else if (age + 1 > retStartAge) {
+          retFraction = (age + 1) - retStartAge;
+        }
+
+        // Compute monthly split when retired pay is active vs inactive
+        let activeWaiver = 0;
+        let activeCrsc = 0;
+        if (retFraction > 0 && vaRating > 0 && vaRating < 50) {
+          activeWaiver = Math.min(currPostSbpRetMonthly, avgVaMonthlyThisYear);
+          if (isCrsc) activeCrsc = activeWaiver;
+        }
+
+        const annualTaxFree = annualBaseVa + (activeCrsc * 12 * retFraction);
+        const annualTaxable = Math.max(0, (currPostSbpRetMonthly - activeWaiver) * 12 * retFraction);
+
+        cumTaxFree += annualTaxFree;
+        cumTaxable += annualTaxable;
+
+        const isCum = chartMode === 'CUMULATIVE';
+        const valTaxFree = Math.round(isCum ? cumTaxFree : annualTaxFree);
+        const valTaxable = Math.round(isCum ? cumTaxable : annualTaxable);
+
+        series.push({
+          age,
+          valTaxFree,
+          valTaxable,
+          total: valTaxFree + valTaxable,
+          annualTotal: Math.round(annualTaxFree + annualTaxable),
+          cumTotal: Math.round(cumTaxFree + cumTaxable)
+        });
+      }
+
+      const maxVal = Math.max(10000, d3.max(series, d => d.total) * 1.1);
+
+      const svg = d3.select(container)
+        .append('svg')
+        .attr('width', width)
+        .attr('height', height)
+        .attr('class', 'overflow-visible');
+
+      const g = svg.append('g')
+        .attr('transform', `translate(${margin.left},${margin.top})`);
+
+      const x = d3.scaleLinear()
+        .domain([startAgeInt, endAge])
+        .range([0, innerW]);
+
+      const y = d3.scaleLinear()
+        .domain([0, maxVal])
+        .range([innerH, 0]);
+
+      // Horizontal Gridlines
+      g.append('g')
+        .attr('class', 'grid')
+        .call(d3.axisLeft(y).ticks(5).tickSize(-innerW).tickFormat(''))
+        .selectAll('line')
+        .attr('stroke', '#E2E8F0')
+        .attr('stroke-dasharray', '3,3');
+      g.selectAll('.grid .domain').remove();
+
+      // Bottom Layer: Tax-Free VA Disability (+CRSC) Area
+      const areaVa = d3.area()
+        .x(d => x(d.age))
+        .y0(innerH)
+        .y1(d => y(d.valTaxFree))
+        .curve(d3.curveMonotoneX);
+
+      g.append('path')
+        .datum(series)
+        .attr('fill', 'rgba(16, 185, 129, 0.25)')
+        .attr('d', areaVa);
+
+      const lineVa = d3.line()
+        .x(d => x(d.age))
+        .y(d => y(d.valTaxFree))
+        .curve(d3.curveMonotoneX);
+
+      g.append('path')
+        .datum(series)
+        .attr('fill', 'none')
+        .attr('stroke', '#059669')
+        .attr('stroke-width', 2)
+        .attr('d', lineVa);
+
+      // Top Stacked Layer: Net Taxable Reserve Retired Pay Area (stacked above VA)
+      const areaTotal = d3.area()
+        .x(d => x(d.age))
+        .y0(d => y(d.valTaxFree))
+        .y1(d => y(d.total))
+        .curve(d3.curveMonotoneX);
+
+      g.append('path')
+        .datum(series)
+        .attr('fill', 'rgba(19, 36, 64, 0.22)')
+        .attr('d', areaTotal);
+
+      const lineTotal = d3.line()
+        .x(d => x(d.age))
+        .y(d => y(d.total))
+        .curve(d3.curveMonotoneX);
+
+      g.append('path')
+        .datum(series)
+        .attr('fill', 'none')
+        .attr('stroke', '#132440')
+        .attr('stroke-width', 2.8)
+        .attr('d', lineTotal);
+
+      // Vertical Marker for Reserve Retirement Pay Eligibility Age
+      if (retStartAge >= startAgeInt && retStartAge <= endAge) {
+        const rx = x(retStartAge);
+        g.append('line')
+          .attr('x1', rx)
+          .attr('x2', rx)
+          .attr('y1', 0)
+          .attr('y2', innerH)
+          .attr('stroke', '#C9972C')
+          .attr('stroke-width', 1.8)
+          .attr('stroke-dasharray', '4,3');
+
+        g.append('text')
+          .attr('x', Math.min(innerW - 75, rx + 5))
+          .attr('y', 12)
+          .attr('fill', '#A6781C')
+          .attr('font-size', '10px')
+          .attr('font-weight', '700')
+          .attr('font-family', 'Inter, sans-serif')
+          .text(`Retired Pay Starts`);
+      }
+
+      // X-Axis
+      const xAxis = d3.axisBottom(x)
+        .ticks(Math.min(8, Math.floor((endAge - startAgeInt) / 4) + 1))
+        .tickFormat(d => `Age ${Math.round(d)}`);
+
+      g.append('g')
+        .attr('transform', `translate(0,${innerH})`)
+        .call(xAxis)
+        .call(g => g.select('.domain').attr('stroke', '#CBD5E1'))
+        .selectAll('text')
+        .attr('fill', '#64748B')
+        .attr('font-size', '11px')
+        .attr('font-family', 'Inter, sans-serif');
+
+      // Y-Axis
+      const yAxis = d3.axisLeft(y)
+        .ticks(5)
+        .tickFormat(d => {
+          if (d >= 1000000) return `$${(d / 1000000).toFixed(1)}M`;
+          if (d >= 1000) return `$${Math.round(d / 1000)}k`;
+          return `$${d}`;
+        });
+
+      g.append('g')
+        .call(yAxis)
+        .call(g => g.select('.domain').remove())
+        .selectAll('text')
+        .attr('fill', '#64748B')
+        .attr('font-size', '11px')
+        .attr('font-family', 'JetBrains Mono, monospace');
+
+      // Interactive Hover / Touch Scrubbing
+      const focusLine = g.append('line')
+        .attr('stroke', '#94A3B8')
+        .attr('stroke-width', 1.2)
+        .attr('stroke-dasharray', '3,3')
+        .attr('y1', 0)
+        .attr('y2', innerH)
+        .style('opacity', 0);
+
+      const dotTotal = g.append('circle')
+        .attr('r', 5)
+        .attr('fill', '#132440')
+        .attr('stroke', '#FFFFFF')
+        .attr('stroke-width', 2)
+        .style('opacity', 0);
+
+      const dotVa = g.append('circle')
+        .attr('r', 4.5)
+        .attr('fill', '#059669')
+        .attr('stroke', '#FFFFFF')
+        .attr('stroke-width', 1.5)
+        .style('opacity', 0);
+
+      const hoverInfo = document.getElementById('chartHoverInfo');
+      const bisect = d3.bisector(d => d.age).left;
+
+      function handlePointer(event) {
+        const [mx] = d3.pointer(event);
+        const hoveredAge = x.invert(Math.max(0, Math.min(innerW, mx)));
+        const idx = Math.min(series.length - 1, Math.max(0, bisect(series, hoveredAge)));
+        const d = series[idx];
+
+        const cx = x(d.age);
+        focusLine.attr('x1', cx).attr('x2', cx).style('opacity', 1);
+        dotTotal.attr('cx', cx).attr('cy', y(d.total)).style('opacity', 1);
+        dotVa.attr('cx', cx).attr('cy', y(d.valTaxFree)).style('opacity', 1);
+
+        hoverInfo.innerHTML = `<strong>Age ${d.age}:</strong> Tax-Free <span class="text-emerald-700 font-bold">${fmtWholeDollar(d.valTaxFree)}</span> + Taxable <span class="text-navy-900 font-bold">${fmtWholeDollar(d.valTaxable)}</span> = <strong>${fmtWholeDollar(d.total)}</strong>`;
+      }
+
+      g.append('rect')
+        .attr('width', innerW)
+        .attr('height', innerH)
+        .attr('fill', 'transparent')
+        .style('cursor', 'crosshair')
+        .on('mousemove touchmove', handlePointer)
+        .on('mouseleave', () => {
+          focusLine.style('opacity', 0);
+          dotTotal.style('opacity', 0);
+          dotVa.style('opacity', 0);
+          hoverInfo.textContent = 'Hover or tap chart to inspect age milestones';
+        });
+    }
+
+    /**
+     * ============================================================================
+     * POINTS ESTIMATOR HELPER LOGIC
+     * ============================================================================
+     */
+    function updatePointsEstimatorPreview() {
+      const resYears   = Math.max(0, Number(document.getElementById('estResYears').value) || 0);
+      const activeDays = Math.max(0, Number(document.getElementById('estActiveDays').value) || 0);
+      const drillPts   = Math.max(0, Number(document.getElementById('estDrillPts').value) || 0);
+      const atDays     = Math.max(0, Number(document.getElementById('estAtDays').value) || 0);
+      const funeralPts = Math.max(0, Number(document.getElementById('estFuneralPts').value) || 0);
+      const corrPts    = Math.max(0, Number(document.getElementById('estCorrPts').value) || 0);
+
+      // 15 gratuitous membership points per reserve year + drill UTAs + AT days + active duty + funeral + correspondence
+      const estimatedTotal = Math.round((resYears * (15 + drillPts + atDays)) + activeDays + funeralPts + corrPts);
+      document.getElementById('estTotalDisplay').textContent = `${fmtNumber(estimatedTotal)} pts`;
+      return estimatedTotal;
+    }
+
+    /**
+     * ============================================================================
+     * EVENT LISTENERS & INITIALIZATION
+     * ============================================================================
+     */
+    function bindEvents() {
+      // 1. Branch Filter Buttons
+      document.querySelectorAll('.branch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.branch-btn').forEach(b => {
+            b.className = 'branch-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition text-center text-slate-600 hover:text-navy-900 cursor-pointer';
+          });
+          btn.className = 'branch-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition text-center bg-navy-900 text-white shadow-sm cursor-pointer';
+          state.branchFilter = btn.dataset.branch;
+          populateGradeSelect();
+        });
+      });
+
+      // 2. Pay Grade Selector
+      document.getElementById('payGradeSelect').addEventListener('change', (e) => {
+        state.grade = e.target.value;
+        state.isCustomPayBase = false;
+        calculateRetirement();
+      });
+
+      // 3. Longevity Selector
+      document.getElementById('longevitySelect').addEventListener('change', (e) => {
+        state.longevity = e.target.value;
+        state.isCustomPayBase = false;
+        calculateRetirement();
+      });
+
+      // 4. High-3 Pay Base Manual Input & Reset Button
+      document.getElementById('payBaseInput').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val >= 0) {
+          state.payBase = val;
+          state.isCustomPayBase = true;
+          calculateRetirement();
+        }
+      });
+
+      document.getElementById('resetPayBaseBtn').addEventListener('click', () => {
+        state.isCustomPayBase = false;
+        calculateRetirement();
+        showToast('Restored official 2026 DFAS basic pay rate.');
+      });
+
+      // 5. Total Retirement Points Input & Slider
+      const ptsInput  = document.getElementById('pointsInput');
+      const ptsSlider = document.getElementById('pointsSlider');
+
+      ptsInput.addEventListener('input', (e) => {
+        const val = Math.max(0, Math.min(20000, parseInt(e.target.value, 10) || 0));
+        state.points = val;
+        ptsSlider.value = Math.min(10000, Math.max(500, val));
+        calculateRetirement();
+      });
+
+      ptsSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10) || 0;
+        state.points = val;
+        ptsInput.value = val;
+        calculateRetirement();
+      });
+
+      // Points Estimator Toggle & Inputs
+      document.getElementById('toggleEstimatorBtn').addEventListener('click', () => {
+        const panel = document.getElementById('pointsEstimatorPanel');
+        const chevron = document.getElementById('estimatorChevron');
+        panel.classList.toggle('hidden');
+        chevron.classList.toggle('rotate-180');
+        updatePointsEstimatorPreview();
+      });
+
+      ['estResYears', 'estActiveDays', 'estDrillPts', 'estAtDays', 'estFuneralPts', 'estCorrPts'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updatePointsEstimatorPreview);
+      });
+
+      document.getElementById('applyEstimatedPointsBtn').addEventListener('click', () => {
+        const est = updatePointsEstimatorPreview();
+        state.points = est;
+        ptsInput.value = est;
+        ptsSlider.value = Math.min(10000, Math.max(500, est));
+        calculateRetirement();
+        showToast(`Applied ${fmtNumber(est)} estimated retirement points.`);
+      });
+
+      // 6. Retirement System Toggle (High-3 vs BRS)
+      const high3Btn = document.getElementById('sysHigh3Btn');
+      const brsBtn   = document.getElementById('sysBrsBtn');
+
+      function setSystemUI(sys) {
+        state.system = sys;
+        if (sys === 'HIGH3') {
+          high3Btn.className = 'sys-btn p-3 rounded-xl border-2 border-navy-900 bg-navy-900/5 text-left transition cursor-pointer';
+          high3Btn.querySelector('span:first-child').className = 'text-xs font-extrabold text-navy-900';
+          high3Btn.querySelector('span:last-child').className = 'text-xs font-mono font-bold text-brass-600';
+
+          brsBtn.className = 'sys-btn p-3 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 text-left transition cursor-pointer';
+          brsBtn.querySelector('span:first-child').className = 'text-xs font-extrabold text-slate-700';
+          brsBtn.querySelector('span:last-child').className = 'text-xs font-mono font-bold text-slate-500';
+        } else {
+          brsBtn.className = 'sys-btn p-3 rounded-xl border-2 border-navy-900 bg-navy-900/5 text-left transition cursor-pointer';
+          brsBtn.querySelector('span:first-child').className = 'text-xs font-extrabold text-navy-900';
+          brsBtn.querySelector('span:last-child').className = 'text-xs font-mono font-bold text-brass-600';
+
+          high3Btn.className = 'sys-btn p-3 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 text-left transition cursor-pointer';
+          high3Btn.querySelector('span:first-child').className = 'text-xs font-extrabold text-slate-700';
+          high3Btn.querySelector('span:last-child').className = 'text-xs font-mono font-bold text-slate-500';
+        }
+        calculateRetirement();
+      }
+
+      high3Btn.addEventListener('click', () => setSystemUI('HIGH3'));
+      brsBtn.addEventListener('click', () => setSystemUI('BRS'));
+
+      // 7. Reduced Retirement Age Qualifying Periods Input & Slider
+      const qpInput  = document.getElementById('qualifyingPeriodsInput');
+      const qpSlider = document.getElementById('qualifyingPeriodsSlider');
+
+      qpInput.addEventListener('input', (e) => {
+        const val = Math.min(40, Math.max(0, parseInt(e.target.value, 10) || 0));
+        state.qualifyingPeriods = val;
+        qpSlider.value = val;
+        calculateRetirement();
+      });
+
+      qpSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10) || 0;
+        state.qualifyingPeriods = val;
+        qpInput.value = val;
+        calculateRetirement();
+      });
+
+      // COLA Toggle
+      document.getElementById('colaToggle').addEventListener('change', (e) => {
+        state.includeCola = e.target.checked;
+        calculateRetirement();
+      });
+      // VA Disability Rating, Retiree DOB, Dependent Tier, Additional Children & CRSC
+      document.getElementById('vaRatingSelect').addEventListener('change', (e) => {
+        state.vaRating = parseInt(e.target.value, 10) || 0;
+        calculateRetirement();
+      });
+
+      document.getElementById('retireeDobInput').addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.retireeDob = e.target.value;
+          calculateRetirement();
+        }
+      });
+
+      document.getElementById('vaDependentSelect').addEventListener('change', (e) => {
+        state.vaDependent = e.target.value;
+        calculateRetirement();
+      });
+
+      document.getElementById('vaAddChildrenInput').addEventListener('input', (e) => {
+        state.vaAddChildren = Math.min(15, Math.max(0, parseInt(e.target.value, 10) || 0));
+        calculateRetirement();
+      });
+
+      document.getElementById('crscCheckbox').addEventListener('change', (e) => {
+        state.isCrsc = e.target.checked;
+        calculateRetirement();
+      });
+
+      // Survivor Benefit Plan (RCSBP / SBP) Controls
+      document.getElementById('sbpCoverageSelect').addEventListener('change', (e) => {
+        state.sbpCoverage = e.target.value;
+        calculateRetirement();
+      });
+
+      document.getElementById('rcsdpOptionSelect').addEventListener('change', (e) => {
+        state.rcsdpOption = e.target.value;
+        calculateRetirement();
+      });
+
+      document.getElementById('sbpBaseTypeSelect').addEventListener('change', (e) => {
+        state.sbpBaseType = e.target.value;
+        calculateRetirement();
+      });
+
+      document.getElementById('sbpCustomBaseInput').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val >= 0) {
+          state.sbpCustomBase = val;
+          calculateRetirement();
+        }
+      });
+
+      // Chart Mode Toggle (Cumulative vs Annual)
+      const cumBtn = document.getElementById('chartModeCumBtn');
+      const annBtn = document.getElementById('chartModeAnnBtn');
+
+      cumBtn.addEventListener('click', () => {
+        state.chartMode = 'CUMULATIVE';
+        cumBtn.className = 'px-2.5 py-1 rounded-lg bg-navy-900 text-white transition cursor-pointer';
+        annBtn.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-navy-900 transition cursor-pointer';
+        calculateRetirement();
+      });
+
+      annBtn.addEventListener('click', () => {
+        state.chartMode = 'ANNUAL';
+        annBtn.className = 'px-2.5 py-1 rounded-lg bg-navy-900 text-white transition cursor-pointer';
+        cumBtn.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-navy-900 transition cursor-pointer';
+        calculateRetirement();
+      });
+
+      // Copy Summary to Clipboard (using document.execCommand('copy') for iframe compatibility)
+      document.getElementById('copySummaryBtn').addEventListener('click', () => {
+        const combinedMo = document.getElementById('kpiCombinedMonthly').textContent;
+        const annual     = document.getElementById('kpiAnnualPay').textContent;
+        const mult       = document.getElementById('kpiMultiplier').textContent;
+        const age        = document.getElementById('kpiStartAge').textContent;
+        const grade      = document.getElementById('kpiGradeSummary').textContent;
+        const sys        = document.getElementById('kpiSystemSummary').textContent;
+        const netTaxable = document.getElementById('p2NetTaxable').textContent;
+        const taxFreeVa  = document.getElementById('p2TaxFreeVa').textContent;
+        const sbpCost    = document.getElementById('sbpCardMonthlyCost').textContent;
+        const sbpAnnuity = document.getElementById('sbpCardAnnuityMonthly').textContent;
+
+        const summaryText = [
+          'U.S. Military Reserve Retirement & VA Disability Estimate (2026 Scales)',
+          `• Retiree Date of Birth: ${state.retireeDob}`,
+          `• Grade & Longevity: ${grade}`,
+          `• Retirement System: ${sys}`,
+          `• Total Points: ${fmtNumber(state.points)} (${(Math.round((state.points / 360) * 100) / 100).toFixed(2)} equiv. yrs)`,
+          `• High-3 Retired Pay Base: ${fmtExactDollar(state.payBase)}/mo`,
+          `• Multiplier: ${mult} | Pay Eligibility Age: ${age}`,
+          `• Survivor Benefit Plan (SBP): ${state.sbpCoverage === 'NONE' ? 'Declined' : `${state.sbpCoverage} (${state.rcsdpOption}) — Cost: ${sbpCost}/mo | 55% Survivor Annuity: ${sbpAnnuity}/mo`}`,
+          `• VA Disability Rating: ${state.vaRating}% (${state.vaDependent})`,
+          `• Net Taxable Retired Pay: ${netTaxable}/mo`,
+          `• Tax-Free VA/CRSC Compensation: ${taxFreeVa}/mo`,
+          `• Combined Monthly Total (At Start): ${combinedMo}/mo (${annual}/yr)`
+        ].join('\n');
+
+        const tempArea = document.createElement('textarea');
+        tempArea.value = summaryText;
+        tempArea.style.position = 'fixed';
+        tempArea.style.opacity = '0';
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        try {
+          document.execCommand('copy');
+          showToast('Retirement & VA compensation summary copied to clipboard.');
+        } catch (err) {
+          showToast('Unable to copy summary automatically.');
+        }
+        document.body.removeChild(tempArea);
+      });
+
+      // Reset All Defaults
+      document.getElementById('resetAllBtn').addEventListener('click', () => {
+        state.branchFilter = 'ALL';
+        state.grade = 'E-7';
+        state.longevity = '20';
+        state.isCustomPayBase = false;
+        state.points = 3200;
+        state.system = 'HIGH3';
+        state.qualifyingPeriods = 0;
+        state.retireeDob = '1984-06-15';
+        state.vaRating = 0;
+        state.vaDependent = 'ALONE';
+        state.vaAddChildren = 0;
+        state.vaChildren = [];
+        state.isCrsc = false;
+        state.sbpCoverage = 'NONE';
+        state.rcsdpOption = 'OPTION_A';
+        state.sbpBaseType = 'FULL';
+        state.sbpCustomBase = 1000;
+        state.includeCola = false;
+        state.chartMode = 'CUMULATIVE';
+
+        document.querySelectorAll('.branch-btn').forEach(b => {
+          b.className = b.dataset.branch === 'ALL'
+            ? 'branch-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition text-center bg-navy-900 text-white shadow-sm cursor-pointer'
+            : 'branch-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition text-center text-slate-600 hover:text-navy-900 cursor-pointer';
+        });
+
+        populateGradeSelect();
+        populateLongevitySelect();
+        document.getElementById('pointsInput').value = 3200;
+        document.getElementById('pointsSlider').value = 3200;
+        document.getElementById('qualifyingPeriodsInput').value = 0;
+        document.getElementById('qualifyingPeriodsSlider').value = 0;
+        document.getElementById('retireeDobInput').value = '1984-06-15';
+        document.getElementById('vaRatingSelect').value = '0';
+        document.getElementById('vaDependentSelect').value = 'ALONE';
+        document.getElementById('vaAddChildrenInput').value = 0;
+        document.getElementById('crscCheckbox').checked = false;
+        document.getElementById('sbpCoverageSelect').value = 'NONE';
+        document.getElementById('rcsdpOptionSelect').value = 'OPTION_A';
+        document.getElementById('sbpBaseTypeSelect').value = 'FULL';
+        document.getElementById('sbpCustomBaseInput').value = 1000;
+        document.getElementById('colaToggle').checked = false;
+        cumBtn.className = 'px-2.5 py-1 rounded-lg bg-navy-900 text-white transition cursor-pointer';
+        annBtn.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-navy-900 transition cursor-pointer';
+        setSystemUI('HIGH3');
+        showToast('Calculator reset to default values.');
+      });
+
+      // Redraw chart responsively on window resize
+      let resizeTimer;
+      window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => calculateRetirement(), 120);
+      });
+    }
+
+    // Bootstrap application on DOMContentLoaded
+    document.addEventListener('DOMContentLoaded', () => {
+      populateGradeSelect();
+      populateLongevitySelect();
+      bindEvents();
+      updatePointsEstimatorPreview();
+      calculateRetirement();
+    });
+  </script>
+
+  <!-- Cloud Persistence & Password-Protected Profile Reload Module -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'reserve-retirement-calc';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cachedProfiles = [];
+
+    // Hash password with SHA-256 so cleartext passwords are never stored or transmitted
+    async function hashPassword(plainText) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(`us-reserve-calc:${plainText}`);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function sanitizeDocId(name) {
+      return name.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_').slice(0, 60) || 'default_profile';
+    }
+
+    function showModalFeedback(message, isError = false) {
+      const box = document.getElementById('modalFeedbackBox');
+      if (!box) return;
+      box.textContent = message;
+      box.className = isError
+        ? 'mx-5 mt-4 px-3.5 py-2.5 rounded-xl text-xs font-semibold border bg-rose-50 border-rose-200 text-rose-800'
+        : 'mx-5 mt-4 px-3.5 py-2.5 rounded-xl text-xs font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800';
+      box.classList.remove('hidden');
+    }
+
+    function hideModalFeedback() {
+      const box = document.getElementById('modalFeedbackBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    function updateSavedProfilesDropdown() {
+      const select = document.getElementById('loadProfileSelect');
+      const countBadge = document.getElementById('savedCountBadge');
+      if (!select) return;
+
+      if (countBadge) {
+        countBadge.textContent = `${cachedProfiles.length} saved`;
+      }
+
+      select.innerHTML = '';
+      if (cachedProfiles.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'No saved profiles found yet';
+        select.appendChild(opt);
+        return;
+      }
+
+      cachedProfiles.forEach(prof => {
+        const opt = document.createElement('option');
+        opt.value = prof.id;
+        const dateStr = prof.updatedAt ? new Date(prof.updatedAt).toLocaleDateString() : '';
+        opt.textContent = `${prof.profileName}${dateStr ? ` (Saved ${dateStr})` : ''}`;
+        select.appendChild(opt);
+      });
+    }
+
+    // Apply loaded state object back to all DOM controls and trigger recalculation
+    function applyRestoredInputs(savedInputs) {
+      if (!savedInputs || typeof savedInputs !== 'object') return;
+
+      Object.assign(state, {
+        branchFilter: savedInputs.branchFilter ?? 'ALL',
+        grade: savedInputs.grade ?? 'E-7',
+        longevity: savedInputs.longevity ?? '20',
+        payBase: Number(savedInputs.payBase) || 6245.70,
+        isCustomPayBase: Boolean(savedInputs.isCustomPayBase),
+        points: Number(savedInputs.points) || 3200,
+        system: savedInputs.system ?? 'HIGH3',
+        qualifyingPeriods: Number(savedInputs.qualifyingPeriods) || 0,
+        retireeDob: savedInputs.retireeDob ?? '1984-06-15',
+        vaRating: Number(savedInputs.vaRating) || 0,
+        vaDependent: savedInputs.vaDependent ?? 'ALONE',
+        vaAddChildren: Number(savedInputs.vaAddChildren) || 0,
+        vaChildren: Array.isArray(savedInputs.vaChildren) ? JSON.parse(JSON.stringify(savedInputs.vaChildren)) : [],
+        isCrsc: Boolean(savedInputs.isCrsc),
+        sbpCoverage: savedInputs.sbpCoverage ?? 'NONE',
+        rcsdpOption: savedInputs.rcsdpOption ?? 'OPTION_A',
+        sbpBaseType: savedInputs.sbpBaseType ?? 'FULL',
+        sbpCustomBase: Number(savedInputs.sbpCustomBase) || 1000,
+        includeCola: Boolean(savedInputs.includeCola),
+        chartMode: savedInputs.chartMode ?? 'CUMULATIVE'
+      });
+
+      // Sync Branch Buttons
+      document.querySelectorAll('.branch-btn').forEach(b => {
+        b.className = b.dataset.branch === state.branchFilter
+          ? 'branch-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition text-center bg-navy-900 text-white shadow-sm cursor-pointer'
+          : 'branch-btn px-2.5 py-2 rounded-lg text-xs font-semibold transition text-center text-slate-600 hover:text-navy-900 cursor-pointer';
+      });
+
+      populateGradeSelect();
+      populateLongevitySelect();
+
+      const payBaseInput = document.getElementById('payBaseInput');
+      if (payBaseInput && state.isCustomPayBase) {
+        payBaseInput.value = state.payBase.toFixed(2);
+      }
+
+      document.getElementById('pointsInput').value = state.points;
+      document.getElementById('pointsSlider').value = Math.min(10000, Math.max(500, state.points));
+      document.getElementById('qualifyingPeriodsInput').value = state.qualifyingPeriods;
+      document.getElementById('qualifyingPeriodsSlider').value = state.qualifyingPeriods;
+      document.getElementById('retireeDobInput').value = state.retireeDob;
+      document.getElementById('vaRatingSelect').value = String(state.vaRating);
+      document.getElementById('vaDependentSelect').value = state.vaDependent;
+      document.getElementById('vaAddChildrenInput').value = state.vaAddChildren;
+      document.getElementById('crscCheckbox').checked = state.isCrsc;
+      document.getElementById('sbpCoverageSelect').value = state.sbpCoverage;
+      document.getElementById('rcsdpOptionSelect').value = state.rcsdpOption;
+      document.getElementById('sbpBaseTypeSelect').value = state.sbpBaseType;
+      document.getElementById('sbpCustomBaseInput').value = state.sbpCustomBase;
+      document.getElementById('colaToggle').checked = state.includeCola;
+
+      // Sync Retirement System Toggle Buttons
+      const high3Btn = document.getElementById('sysHigh3Btn');
+      const brsBtn = document.getElementById('sysBrsBtn');
+      if (state.system === 'HIGH3') {
+        high3Btn.className = 'sys-btn p-3 rounded-xl border-2 border-navy-900 bg-navy-900/5 text-left transition cursor-pointer';
+        high3Btn.querySelector('span:first-child').className = 'text-xs font-extrabold text-navy-900';
+        high3Btn.querySelector('span:last-child').className = 'text-xs font-mono font-bold text-brass-600';
+        brsBtn.className = 'sys-btn p-3 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 text-left transition cursor-pointer';
+        brsBtn.querySelector('span:first-child').className = 'text-xs font-extrabold text-slate-700';
+        brsBtn.querySelector('span:last-child').className = 'text-xs font-mono font-bold text-slate-500';
+      } else {
+        brsBtn.className = 'sys-btn p-3 rounded-xl border-2 border-navy-900 bg-navy-900/5 text-left transition cursor-pointer';
+        brsBtn.querySelector('span:first-child').className = 'text-xs font-extrabold text-navy-900';
+        brsBtn.querySelector('span:last-child').className = 'text-xs font-mono font-bold text-brass-600';
+        high3Btn.className = 'sys-btn p-3 rounded-xl border-2 border-slate-200 bg-white hover:border-slate-300 text-left transition cursor-pointer';
+        high3Btn.querySelector('span:first-child').className = 'text-xs font-extrabold text-slate-700';
+        high3Btn.querySelector('span:last-child').className = 'text-xs font-mono font-bold text-slate-500';
+      }
+
+      // Sync Chart Mode Buttons
+      const cumBtn = document.getElementById('chartModeCumBtn');
+      const annBtn = document.getElementById('chartModeAnnBtn');
+      if (state.chartMode === 'CUMULATIVE') {
+        cumBtn.className = 'px-2.5 py-1 rounded-lg bg-navy-900 text-white transition cursor-pointer';
+        annBtn.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-navy-900 transition cursor-pointer';
+      } else {
+        annBtn.className = 'px-2.5 py-1 rounded-lg bg-navy-900 text-white transition cursor-pointer';
+        cumBtn.className = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-navy-900 transition cursor-pointer';
+      }
+
+      calculateRetirement();
+    }
+
+    async function initCloudStorage() {
+      try {
+        if (typeof __firebase_config === 'undefined') return;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+        });
+
+        if (!currentUser) return;
+
+        // RULE 1 & RULE 2: Strict path and simple collection query with JS sorting
+        const profilesCol = collection(db, 'artifacts', appId, 'public', 'data', 'reserve_profiles');
+        onSnapshot(
+          profilesCol,
+          (snapshot) => {
+            const items = [];
+            snapshot.forEach(docSnap => {
+              items.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            items.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            cachedProfiles = items;
+            updateSavedProfilesDropdown();
+          },
+          (err) => {
+            console.error('Profile sync error:', err);
+          }
+        );
+      } catch (err) {
+        console.error('Storage initialization failed:', err);
+      }
+    }
+
+    // Modal Tab & Open/Close Handlers
+    const modalEl = document.getElementById('profileStorageModal');
+    const saveForm = document.getElementById('saveProfileForm');
+    const loadForm = document.getElementById('loadProfileForm');
+    const tabSaveBtn = document.getElementById('tabSaveModeBtn');
+    const tabLoadBtn = document.getElementById('tabLoadModeBtn');
+
+    function switchModalMode(mode) {
+      hideModalFeedback();
+      if (mode === 'SAVE') {
+        saveForm.classList.remove('hidden');
+        loadForm.classList.add('hidden');
+        tabSaveBtn.className = 'py-2 rounded-lg bg-white text-navy-900 shadow-xs transition cursor-pointer';
+        tabLoadBtn.className = 'py-2 rounded-lg text-slate-600 hover:text-navy-900 transition cursor-pointer';
+      } else {
+        loadForm.classList.remove('hidden');
+        saveForm.classList.add('hidden');
+        tabLoadBtn.className = 'py-2 rounded-lg bg-white text-navy-900 shadow-xs transition cursor-pointer';
+        tabSaveBtn.className = 'py-2 rounded-lg text-slate-600 hover:text-navy-900 transition cursor-pointer';
+        updateSavedProfilesDropdown();
+      }
+    }
+
+    function openProfileModal(mode) {
+      switchModalMode(mode);
+      modalEl.classList.remove('hidden');
+      modalEl.classList.add('flex');
+    }
+
+    function closeProfileModal() {
+      modalEl.classList.add('hidden');
+      modalEl.classList.remove('flex');
+      document.getElementById('savePasswordInput').value = '';
+      document.getElementById('savePasswordConfirmInput').value = '';
+      document.getElementById('loadPasswordInput').value = '';
+      hideModalFeedback();
+    }
+
+    document.getElementById('openSaveModalBtn').addEventListener('click', () => openProfileModal('SAVE'));
+    document.getElementById('openLoadModalBtn').addEventListener('click', () => openProfileModal('LOAD'));
+    document.getElementById('closeProfileModalBtn').addEventListener('click', closeProfileModal);
+    document.getElementById('cancelSaveModalBtn').addEventListener('click', closeProfileModal);
+    document.getElementById('cancelLoadModalBtn').addEventListener('click', closeProfileModal);
+    tabSaveBtn.addEventListener('click', () => switchModalMode('SAVE'));
+    tabLoadBtn.addEventListener('click', () => switchModalMode('LOAD'));
+
+    // Handle Save Inputs with Password Protection
+    saveForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideModalFeedback();
+
+      if (!db || !currentUser) {
+        showModalFeedback('Cloud storage is still initializing. Please try again in a moment.', true);
+        return;
+      }
+
+      const rawName = document.getElementById('saveProfileNameInput').value.trim();
+      const pwd = document.getElementById('savePasswordInput').value;
+      const pwdConfirm = document.getElementById('savePasswordConfirmInput').value;
+
+      if (!rawName) {
+        showModalFeedback('Please enter a profile name.', true);
+        return;
+      }
+      if (pwd.length < 4) {
+        showModalFeedback('Password must be at least 4 characters long.', true);
+        return;
+      }
+      if (pwd !== pwdConfirm) {
+        showModalFeedback('Passwords do not match. Please verify and try again.', true);
+        return;
+      }
+
+      const docId = sanitizeDocId(rawName);
+      const pwHash = await hashPassword(pwd);
+
+      // If profile already exists, require matching password to overwrite
+      const existing = cachedProfiles.find(p => p.id === docId);
+      if (existing && existing.passwordHash !== pwHash) {
+        showModalFeedback('A saved profile with that name already exists under a different password. Choose a new name or enter its original password to update it.', true);
+        return;
+      }
+
+      const submitBtn = document.getElementById('submitSaveProfileBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+
+      try {
+        const profileDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'reserve_profiles', docId);
+        await setDoc(profileDocRef, {
+          profileName: rawName,
+          passwordHash: pwHash,
+          updatedAt: Date.now(),
+          inputsJson: JSON.stringify(state)
+        });
+
+        closeProfileModal();
+        showToast(`Saved inputs under "${rawName}" with password protection.`);
+      } catch (err) {
+        console.error('Error saving profile:', err);
+        showModalFeedback('Failed to save profile. Please try again.', true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save Protected Inputs';
+      }
+    });
+
+    // Handle Password-Verified Reload of Inputs
+    loadForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideModalFeedback();
+
+      const selectedId = document.getElementById('loadProfileSelect').value;
+      const enteredPwd = document.getElementById('loadPasswordInput').value;
+
+      if (!selectedId) {
+        showModalFeedback('Please select a saved profile to reload.', true);
+        return;
+      }
+      if (!enteredPwd) {
+        showModalFeedback('Password is required to reload saved inputs.', true);
+        return;
+      }
+
+      const targetProfile = cachedProfiles.find(p => p.id === selectedId);
+      if (!targetProfile) {
+        showModalFeedback('Selected profile could not be found.', true);
+        return;
+      }
+
+      const enteredHash = await hashPassword(enteredPwd);
+      if (enteredHash !== targetProfile.passwordHash) {
+        showModalFeedback('Incorrect password. Access to saved inputs denied.', true);
+        return;
+      }
+
+      try {
+        const parsedInputs = JSON.parse(targetProfile.inputsJson);
+        applyRestoredInputs(parsedInputs);
+        closeProfileModal();
+        showToast(`Reloaded inputs from "${targetProfile.profileName}".`);
+      } catch (err) {
+        console.error('Error parsing saved inputs:', err);
+        showModalFeedback('Saved profile data could not be parsed.', true);
+      }
+    });
+
+    // Handle Password-Verified Profile Deletion
+    document.getElementById('deleteSavedProfileBtn').addEventListener('click', async () => {
+      hideModalFeedback();
+      if (!db || !currentUser) return;
+
+      const selectedId = document.getElementById('loadProfileSelect').value;
+      const enteredPwd = document.getElementById('loadPasswordInput').value;
+
+      if (!selectedId) {
+        showModalFeedback('Select a profile to delete.', true);
+        return;
+      }
+      const targetProfile = cachedProfiles.find(p => p.id === selectedId);
+      if (!targetProfile) return;
+
+      if (!enteredPwd) {
+        showModalFeedback('Enter the profile password before deleting.', true);
+        return;
+      }
+
+      const enteredHash = await hashPassword(enteredPwd);
+      if (enteredHash !== targetProfile.passwordHash) {
+        showModalFeedback('Incorrect password. Cannot delete protected profile.', true);
+        return;
+      }
+
+      try {
+        const profileDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'reserve_profiles', selectedId);
+        await deleteDoc(profileDocRef);
+        document.getElementById('loadPasswordInput').value = '';
+        showModalFeedback(`Deleted saved profile "${targetProfile.profileName}".`, false);
+      } catch (err) {
+        console.error('Delete failed:', err);
+        showModalFeedback('Unable to delete profile.', true);
+      }
+    });
+
+    initCloudStorage();
+  </script>
+</body>
+</html>
